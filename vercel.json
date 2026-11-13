@@ -12,6 +12,18 @@
       "buildCommand": "WORTHKIND_WEB_BUILD=1 WORTHKIND_SERVICES=1 npm run build",
       "rewrites": [
         {
+          "source": "/reader",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/reader/",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/reader/:path*",
+          "destination": "/:path*"
+        },
+        {
           "source": "/(.*)",
           "destination": "/index.html"
         }
@@ -23,6 +35,18 @@
       "buildCommand": "WORTHKIND_SERVICES=1 npm run build",
       "rewrites": [
         {
+          "source": "/anchor",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/anchor/",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/anchor/:path*",
+          "destination": "/:path*"
+        },
+        {
           "source": "/(.*)",
           "destination": "/index.html"
         }
@@ -33,29 +57,25 @@
     {
       "source": "/reader",
       "destination": {
-        "service": "reader",
-        "path": "/"
+        "service": "reader"
       }
     },
     {
       "source": "/reader/:path*",
       "destination": {
-        "service": "reader",
-        "path": "/:path*"
+        "service": "reader"
       }
     },
     {
       "source": "/anchor",
       "destination": {
-        "service": "anchor",
-        "path": "/"
+        "service": "anchor"
       }
     },
     {
       "source": "/anchor/:path*",
       "destination": {
-        "service": "anchor",
-        "path": "/:path*"
+        "service": "anchor"
       }
     },
     {
