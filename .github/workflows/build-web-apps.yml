@@ -1,0 +1,54 @@
+name: Build downloadable Reader and Anchor web apps
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/reader/**'
+      - 'apps/anchor/**'
+      - '.github/workflows/build-web-apps.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reader:
+    name: Worthkind Reader web build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/reader/package-lock.json
+      - name: Install Reader dependencies
+        working-directory: apps/reader
+        run: npm ci --no-audit --no-fund
+      - name: Build hosted Reader without absent neural voice packs
+        working-directory: apps/reader
+        run: WORTHKIND_WEB_BUILD=1 npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worthkind-reader-web-files
+          path: apps/reader/dist/
+          if-no-files-found: error
+          retention-days: 30
+  anchor:
+    name: Anchor web build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Anchor dependencies
+        working-directory: apps/anchor
+        run: npm install --no-audit --no-fund
+      - name: Typecheck and build Anchor
+        working-directory: apps/anchor
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worthkind-anchor-web-files
+          path: apps/anchor/dist/
+          if-no-files-found: error
+          retention-days: 30
