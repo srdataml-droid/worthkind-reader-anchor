@@ -8,6 +8,13 @@ Source handoff reviewed on 13 November 2026. Do not import phone data into eithe
 
 ## Caveats
 - Reader's hosted build skips absent large model weights and creates a manifest. Bundled neural voices cannot run until properly licensed assets are provisioned. This is **not** a completed neural narration solution.
-- Reader backup still needs organizer folder/notes integration and highlight passage-disambiguation.
+- Reader backup now includes organizer folders and learning notes, but full restore and repeated-quote highlight passage-disambiguation still need browser verification.
 - Anchor's browser app is a starter port and is **not** yet parity with all Android scheduling edge cases. Browser reminders are not guaranteed after a page closes.
 - Do not call either application production-verified until tests/builds and deployed functional browser checks succeed.
+
+## Companion experience, downloads and postponed deployment
+- Both browser interfaces now include clear in-app explanations, source/release links, and no claims of automatic sync. Reader's optional `VITE_ANCHOR_URL` links to Anchor's generic `/?template=reading` and Anchor's `VITE_READER_URL` links back. No book data is sent; Anchor requires explicit Save.
+- PWA web manifests, icons and service workers have been added to the two web builds for future HTTPS browser installation. The offline shell is a best-effort cache, **not** verified offline parity or a native APK.
+- GitHub Actions workflow `.github/workflows/build-web-apps.yml` now attempts separate web builds and uploads output ZIP artifacts **only after successful build jobs**. Those artifacts are website files and are not Android installers.
+- No verified Android APK release exists in the handoff. No Vercel project creation or deployment was attempted for this follow-up; the prior Vercel 403 permissions blocker remains outstanding.
+- GitHub Actions build outcome, Android installability, runtime navigation, model provisioning, Reader import, backup restore and Anchor edge-case scheduling still need independent verification.
