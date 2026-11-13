@@ -10,7 +10,7 @@ function navigation(): string {
 }
 
 function companionGuide(): string {
- let link='<a href="https://github.com/srdataml-droid/worthkind-reader-anchor/tree/main/apps/anchor">Anchor source · hosting later</a>';
+ let link=window.location.pathname.startsWith('/reader/')?'<a class="button button-secondary" href="/anchor/?template=reading">Plan a reading session in Anchor</a>':'<a href="https://github.com/srdataml-droid/worthkind-reader-anchor/tree/main/apps/anchor">Anchor source · hosting later</a>';
  try { const raw=import.meta.env.VITE_ANCHOR_URL;
   if(raw){ const url=new URL(raw); if(url.protocol==='https:'){url.pathname='/';url.search='?template=reading';link='<a class="button button-secondary" href="'+url.toString()+'">Plan a reading session in Anchor</a>';}}
  } catch { /* URL not configured */ }

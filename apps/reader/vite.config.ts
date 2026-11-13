@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  base: './',
+  base: process.env.WORTHKIND_SERVICES === '1' ? '/reader/' : './',
   publicDir: 'public',
   build: {
     target: 'es2022',
