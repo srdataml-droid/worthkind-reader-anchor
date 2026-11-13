@@ -1,13 +1,20 @@
 type Folder = { id: string; name: string; books: string[] };
 type Note = { id: string; book: string; position: number; quote: string; lesson: string };
 type Saved = { folders: Folder[]; notes: Note[] };
-const KEY = 'worthkind-reader-organizer-v1';
+export const ORGANIZER_KEY = 'worthkind-reader-organizer-v1';
+const KEY = ORGANIZER_KEY;
+export function emptyOrganizerData(): { folders: Folder[]; notes: Note[] } { return { folders: [], notes: [] }; }
+export function validateOrganizerBackup(data: unknown): data is Saved {
+ if(!data||typeof data!=='object')return false;
+ const s=data as Saved;
+ return Array.isArray(s.folders)&&Array.isArray(s.notes)&&s.folders.every(f=>typeof f.id==='string'&&typeof f.name==='string'&&Array.isArray(f.books)&&f.books.every(b=>typeof b==='string'))&&s.notes.every(n=>typeof n.id==='string'&&typeof n.book==='string'&&Number.isInteger(n.position)&&typeof n.quote==='string'&&typeof n.lesson==='string');
+}
 export class Organizer {
   private data: Saved;
   private selected = '';
   constructor(private changed: () => void, private current: () => {id:string; position:number} | undefined, private jump: (position:number) => void) {
     const raw = localStorage.getItem(KEY);
-    this.data = raw ? JSON.parse(raw) as Saved : {folders:['Health','Personal Development','Manhwa'].map(name=>({id:crypto.randomUUID(),name,books:[]})),notes:[]};
+    this.data = raw && validateOrganizerBackup(JSON.parse(raw)) ? JSON.parse(raw) as Saved : emptyOrganizerData();
   }
   private save(next: Saved): void { localStorage.setItem(KEY,JSON.stringify(next)); this.data=next; }
   includes(id:string):boolean { return !this.selected || !!this.data.folders.find(f=>f.id===this.selected)?.books.includes(id); }
