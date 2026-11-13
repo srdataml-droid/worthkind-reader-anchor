@@ -32,7 +32,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
       - name: Install Android SDK dependencies
         run: |
           sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
@@ -85,7 +85,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
       - name: Native prerequisites
         run: |
           sudo apt-get update -qq
