@@ -18,3 +18,6 @@ Source handoff reviewed on 13 November 2026. Do not import phone data into eithe
 - GitHub Actions workflow `.github/workflows/build-web-apps.yml` now attempts separate web builds and uploads output ZIP artifacts **only after successful build jobs**. Those artifacts are website files and are not Android installers.
 - No verified Android APK release exists in the handoff. No Vercel project creation or deployment was attempted for this follow-up; the prior Vercel 403 permissions blocker remains outstanding.
 - GitHub Actions build outcome, Android installability, runtime navigation, model provisioning, Reader import, backup restore and Anchor edge-case scheduling still need independent verification.
+
+## Build and site integration update
+The original Worthkind movement site `NIDHOGGR-shadow/worthkind` now has a dedicated Apps page in its source, with links to Reader, Anchor and verified preview-build information. Its website CI passed on 13 November 2026. The old domain's deployment is still unverified because its Vercel project is not connected. Android preview APKs now exist (see both SOURCE-STATUS documents and the successful [build run](https://github.com/srdataml-droid/worthkind-reader-anchor/actions/runs/43475473538)). Public production APK downloads remain pending signing, device testing, and publicly accessible binary hosting.
