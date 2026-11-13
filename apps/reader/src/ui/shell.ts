@@ -9,6 +9,20 @@ function navigation(): string {
     <button class="nav-button" type="button" data-view="storage">${icon('hard-drive')}<span class="desktop-label">Local storage</span><span class="mobile-label">Storage</span></button>`;
 }
 
+function companionGuide(): string {
+ let link='<a href="https://github.com/srdataml-droid/worthkind-reader-anchor/tree/main/apps/anchor">Anchor source · hosting later</a>';
+ try { const raw=import.meta.env.VITE_ANCHOR_URL;
+  if(raw){ const url=new URL(raw); if(url.protocol==='https:'){url.pathname='/';url.search='?template=reading';link='<a class="button button-secondary" href="'+url.toString()+'">Plan a reading session in Anchor</a>';}}
+ } catch { /* URL not configured */ }
+ return `<section class="companion-guide" aria-labelledby="reader-companion-heading">
+ <p class="companion-eyebrow">READER + ANCHOR</p><h2 id="reader-companion-heading">Read here. Plan in Anchor.</h2>
+ <p>Reader helps you import PDF/EPUB/TXT books, organize folders, use Manhwa auto-scroll, highlight passages, save learning notes and track reading. Anchor helps you plan tasks, sessions, routines and goals.</p>
+ <ol><li>Read and take notes in Reader.</li><li>Open Anchor to schedule a reading session.</li><li>Return here to keep reading and mark your Anchor task done separately.</li></ol>
+ <p><strong>Private and separate:</strong> the shortcut passes only a generic reading-session template, not book titles, notes, progress or your phone schedule. There is no cross-app sync.</p>
+ <div class="companion-links">${link}<a href="https://github.com/srdataml-droid/worthkind-reader-anchor/archive/refs/heads/main.zip">Download source ZIP</a><a href="https://github.com/srdataml-droid/worthkind-reader-anchor/releases">Check Android APK releases</a></div>
+ <p class="companion-small">The source ZIP is not an APK. No verified APK is published here yet. Once hosted over HTTPS, use your browser's Install app or Add to Home screen option if supported.</p>
+ </section>`;
+}
 function addBook(): string {
   return `<button class="button button-primary" type="button" data-action="add-book">${icon('plus')}<span>Add books</span></button>`;
 }
@@ -36,6 +50,7 @@ export function renderShell(): string {
             <button id="select-books" class="button button-secondary" type="button" aria-controls="library-selection" aria-expanded="false">Select books</button>
           </div>
           <section id="library-selection" class="library-selection" aria-label="Selected books" hidden><strong id="selection-count" role="status" aria-live="polite">0 selected</strong><div class="selection-actions"><button id="select-visible" class="button button-secondary" type="button">Select shown</button><button id="delete-selected" class="button button-danger" type="button" disabled>Delete selected</button><button id="cancel-selection" class="button button-quiet" type="button">Done</button></div></section>
+          ${companionGuide()}
           <div class="library-storage-note"><p id="library-storage-summary" role="status" aria-live="polite">Books are stored in this app on your device.</p><button class="button button-quiet" type="button" data-view="storage">Local storage →</button></div>
           <div class="section-heading"><h2>On your bookshelf</h2><span id="book-count">0 books</span></div>
           <div id="library-list" class="book-grid library-list"></div>

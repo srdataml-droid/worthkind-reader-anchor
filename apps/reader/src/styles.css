@@ -584,3 +584,5 @@ body[data-view='reader'][data-reader-format='pdf']:not([data-wallpaper='none']) 
 .organizer-bar{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}.organizer-bar select{padding:12px;min-width:180px}.reader-dialog blockquote{background:#fff2aa;padding:12px;border-left:3px solid #c29b22;white-space:pre-wrap}.reader-actions{flex-wrap:wrap}
 
 ::highlight(learning-notes){background-color:#ffe69a;color:#24211b}
+
+.companion-guide{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:clamp(16px,2.5vw,28px);margin:20px 0}.companion-guide h2{font-size:clamp(1.15rem,2.1vw,1.5rem);margin:4px 0}.companion-guide p{line-height:1.6;max-width:75ch}.companion-eyebrow{font-weight:800;letter-spacing:.11em;font-size:.72rem}.companion-guide ol{padding-left:24px}.companion-guide li{margin:6px 0}.companion-links{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.companion-links a:not(.button){text-decoration:underline;text-underline-offset:3px}.companion-small{font-size:.86rem;opacity:.85}
