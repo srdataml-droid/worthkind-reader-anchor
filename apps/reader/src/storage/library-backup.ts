@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { ORGANIZER_KEY, validateOrganizerBackup } from '../library/organizer';
 import type { BookRecord, ReadingProgress } from '../domain/book';
 import { getProgress, listBooks, saveBook, saveProgress } from './book-store';
 
@@ -21,6 +22,8 @@ export async function createLibraryBackup(): Promise<Blob> {
     manifestBooks.push(item);
   }
   zip.file('library.json', JSON.stringify({ version: 1, createdAt: Date.now(), books: manifestBooks }));
+  const organizer = localStorage.getItem(ORGANIZER_KEY);
+  if(organizer){const parsed:unknown=JSON.parse(organizer);if(validateOrganizerBackup(parsed))zip.file('organizer.json',JSON.stringify(parsed));}
   return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.novaxis.reader-backup+zip', compression: 'DEFLATE', compressionOptions: { level: 1 } });
 }
 
@@ -58,6 +61,8 @@ export async function restoreLibraryBackup(file: Blob): Promise<number> {
     if (Number.isInteger(position) && position! >= 0) await saveProgress(book.id, Math.min(position!, book.segmentCount ? book.segmentCount - 1 : position!));
     restored++;
   }
+  const organizerEntry=zip.file('organizer.json');
+  if(organizerEntry){const restoredOrganizer:unknown=JSON.parse(await organizerEntry.async('text'));if(!validateOrganizerBackup(restoredOrganizer))throw new Error('Invalid organizer backup.');localStorage.setItem(ORGANIZER_KEY,JSON.stringify(restoredOrganizer));}
   return restored;
 }
 
