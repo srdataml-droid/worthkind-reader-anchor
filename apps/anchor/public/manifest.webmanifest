@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Anchor",
+  "short_name": "Anchor",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "description": "Local-first private daily planner",
+  "background_color": "#172733",
+  "theme_color": "#172733",
+  "icons": [
+    {
+      "src": "/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

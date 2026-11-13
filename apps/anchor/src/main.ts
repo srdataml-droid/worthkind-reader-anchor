@@ -43,3 +43,7 @@ function render(){
  q('#notification').onclick=async()=>{if(!('Notification'in window)){toast('Notifications are not supported here.');return}toast('Permission: '+await Notification.requestPermission())};
 }
 load().then(s=>{state=s;render()}).catch(err=>{root.textContent='Could not open local storage: '+String(err)});
+
+if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')) {
+  window.addEventListener('load',()=>{void navigator.serviceWorker.register('/sw.js').catch(console.warn)});
+}

@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Worthkind Reader",
+  "short_name": "Reader",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "description": "Local-first private book reader",
+  "background_color": "#18332d",
+  "theme_color": "#18332d",
+  "icons": [
+    {
+      "src": "/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
