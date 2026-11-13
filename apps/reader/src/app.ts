@@ -632,7 +632,7 @@ function renderModels(): void {
     const top = node('div', 'model-card-top'); const mark = node('span', 'model-mark', model.label[0]); mark.dataset.model = model.id;
     const meta = node('div', 'model-meta'); meta.append(node('h3', '', model.label), node('p', '', model.detail)); top.append(mark, meta);
     const bytes = packManifest?.models.find(item => item.id === model.id)?.bytes;
-    const foot = node('div', 'model-foot'); foot.append(node('span', '', model.voices.length + ' voices'), node('span', '', bytes === undefined ? 'Included locally' : formatBytes(bytes) + ' on disk'), node('span', 'local-badge', model.id === settings.model ? 'In use' : 'Choose voices →'));
+    const foot = node('div', 'model-foot'); foot.append(node('span', '', model.voices.length + ' voices'), node('span', '', bytes === undefined ? 'Availability unknown' : bytes === 0 ? 'Not installed' : formatBytes(bytes) + ' on disk'), node('span', 'local-badge', model.id === settings.model ? 'In use' : 'Choose voices →'));
     button.append(top, foot); list.append(button);
   }
 }
