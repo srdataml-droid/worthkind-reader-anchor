@@ -9,12 +9,24 @@
     "reader": {
       "root": "apps/reader",
       "framework": "vite",
-      "buildCommand": "WORTHKIND_WEB_BUILD=1 WORTHKIND_SERVICES=1 npm run build"
+      "buildCommand": "WORTHKIND_WEB_BUILD=1 WORTHKIND_SERVICES=1 npm run build",
+      "rewrites": [
+        {
+          "source": "/(.*)",
+          "destination": "/index.html"
+        }
+      ]
     },
     "anchor": {
       "root": "apps/anchor",
       "framework": "vite",
-      "buildCommand": "WORTHKIND_SERVICES=1 npm run build"
+      "buildCommand": "WORTHKIND_SERVICES=1 npm run build",
+      "rewrites": [
+        {
+          "source": "/(.*)",
+          "destination": "/index.html"
+        }
+      ]
     }
   },
   "rewrites": [
