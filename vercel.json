@@ -9,7 +9,7 @@
     "reader": {
       "root": "apps/reader",
       "framework": "vite",
-      "buildCommand": "WORTHKIND_WEB_BUILD=1 WORTHKIND_SERVICES=1 npm run build",
+      "buildCommand": "WORTHKIND_WEB_BUILD=1 WORTHKIND_SERVICES=1 npm run build && node ../../scripts/patch-service-manifest.mjs reader",
       "rewrites": [
         {
           "source": "/reader",
@@ -32,7 +32,7 @@
     "anchor": {
       "root": "apps/anchor",
       "framework": "vite",
-      "buildCommand": "WORTHKIND_SERVICES=1 npm run build",
+      "buildCommand": "WORTHKIND_SERVICES=1 npm run build && node ../../scripts/patch-service-manifest.mjs anchor",
       "rewrites": [
         {
           "source": "/anchor",
@@ -107,6 +107,28 @@
       "destination": {
         "service": "site"
       }
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/reader",
+      "destination": "/reader/index.html",
+      "permanent": false
+    },
+    {
+      "source": "/reader/",
+      "destination": "/reader/index.html",
+      "permanent": false
+    },
+    {
+      "source": "/anchor",
+      "destination": "/anchor/index.html",
+      "permanent": false
+    },
+    {
+      "source": "/anchor/",
+      "destination": "/anchor/index.html",
+      "permanent": false
     }
   ]
 }

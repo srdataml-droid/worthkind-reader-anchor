@@ -1,0 +1,10 @@
+import {readFile,writeFile} from 'node:fs/promises';
+const app=process.argv[2];
+if(app!=='reader'&&app!=='anchor')throw new Error('Expected reader or anchor');
+const path='dist/manifest.webmanifest';
+const data=JSON.parse(await readFile(path,'utf8'));
+data.id='/'+app+'/';
+data.start_url='/'+app+'/index.html';
+data.scope='/'+app+'/';
+await writeFile(path,JSON.stringify(data,null,2)+'\n');
+console.log('Configured service-specific app manifest: '+data.start_url);
