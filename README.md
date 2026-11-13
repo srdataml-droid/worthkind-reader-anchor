@@ -1,6 +1,6 @@
 # Worthkind Reader + Anchor
 
-Two local-first applications in one repository. **Vercel deployment is postponed**. There are no verified public web URLs and no published Android APKs in this handoff.
+Two local-first applications in one repository. **The Worthkind Apps portal is deployed on Vercel**. Both Reader and Anchor have working web entry URLs. Android APK developer previews were built successfully; public production APK releases remain pending.
 
 | Product | Source | Purpose |
 |---|---|---|
@@ -26,8 +26,9 @@ Once hosted, configure `VITE_ANCHOR_URL` in Reader and `VITE_READER_URL` in Anch
 
 - **[Download the GitHub source ZIP](https://github.com/srdataml-droid/worthkind-reader-anchor/archive/refs/heads/main.zip):** all source code, not a directly installable mobile app.
 - **[Download built web files from GitHub Actions](https://github.com/srdataml-droid/worthkind-reader-anchor/actions/workflows/build-web-apps.yml):** open a **successful** build run and use the `worthkind-reader-web-files` and `worthkind-anchor-web-files` artifacts. These ZIPs contain separate compiled websites, **not Android APKs**, and may require GitHub sign-in. They work from a static web server; opening an HTML file directly is not guaranteed to work.
-- **[Check GitHub Releases for future Android APKs](https://github.com/srdataml-droid/worthkind-reader-anchor/releases):** only install a tested release when one has actually been published. **None is included or verified in this handoff.**
-- **Browser installation later:** after HTTPS deployment, compatible browsers may offer **Add to Home screen** or **Install app**. This is a website installed on the device, not the Android-native build. Full PWA/offline installability has not been verified.
+- **[Android developer preview APK artifacts](https://github.com/srdataml-droid/worthkind-reader-anchor/actions/runs/43475473538):** Reader and Anchor APKs, checksums and installation warnings, built 13 November 2026. These are **debug-signed**, not device-tested production releases. The repository is private, so GitHub access is required. Do not uninstall your existing phone app to install them.
+- **[Check GitHub Releases for future production APKs](https://github.com/srdataml-droid/worthkind-reader-anchor/releases):** official APKs are not yet signed and published.
+- **Browser installation:** supported browsers may offer **Add to Home screen** or **Install app** on the HTTPS-hosted web versions. That is a web app, not the Android APK. PWA offline functionality has not passed comprehensive device testing.
 
 ## Run locally
 
@@ -40,3 +41,9 @@ Fresh browser libraries and calendars start empty. The existing phone plan and i
 Reader needs additional testing for hosted narration, highlight anchoring and restored organizer data. Anchor Web remains a work-in-progress port that still needs complete scheduling conflict, repeat, overnight, rescheduling, undo and timezone validation. Browser alarms cannot guarantee delivery after the tab closes.
 
 Read [the full web build brief](docs/WEB_BUILD_PROMPT.md), [release caveats](docs/WEB_RELEASE_STATUS.md) and both `SOURCE-STATUS.md` files before asserting production readiness. Future deployments should follow [Vercel monorepo instructions](https://vercel.com/docs/monorepos), with separate projects rooted at `apps/reader` and `apps/anchor`.
+
+## Hosting and original Worthkind website (13 November 2026)
+- Working Apps portal: https://worthkind-navy.vercel.app/ ; Reader: https://worthkind-navy.vercel.app/reader/ ; Anchor: https://worthkind-navy.vercel.app/anchor/ . HTTP entry pages and bundles were verified.
+- This portal is not the original Worthkind movement website. The original source is `NIDHOGGR-shadow/worthkind`, which now contains `public/apps.html` as a dedicated Apps page. Its homepage, Hackathon, applications and admin features remain intact.
+- The original movement website's Vercel project is not available through the currently connected accounts; publishing `/apps` on the historical live domain still needs that project's connected Vercel team.
+- [Successful Android preview build](https://github.com/srdataml-droid/worthkind-reader-anchor/actions/runs/43475473538): Reader 1.8 APK SHA-256 `8d1aa41dab2f88362ac3bf3473e0634ef4ae136210ac4a76a7a06c69b8b90b5b`; Anchor 0.5.0 APK SHA-256 `be20121a5bea1c63b21b5dd10c84fcd15e28ca3a4e6019af8760b28a37bd8085`. These are not production signed and have not been physically installed during this release.
