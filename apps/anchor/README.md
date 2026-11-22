@@ -14,4 +14,4 @@ Reader manages books and learning notes; Anchor reserves time to read and helps 
 
 From `apps/anchor` run `npm install`, then `npm run dev` or `npm run build`. The build output in `dist` is a **website, not an APK**. The repository's GitHub Actions build workflow uploads downloadable build artifacts after a successful run. No Android APK is included.
 
-The first web port still needs full coverage of overnight and repeat conflict checks and timezone edge cases. Browser notifications do not replace Android background alarms. There is no sync with your phone.
+The scheduler now checks adjacent days for overnight collisions, including weekly repeat boundaries, and has native Node regression tests (run `npm test`). Long-range repeat rules, timezone/DST behavior across real devices, browser persistence recovery and notification delivery still need further qualification. Browser notifications do not replace Android background alarms. There is no sync with your phone.
