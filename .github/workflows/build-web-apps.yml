@@ -6,6 +6,12 @@ on:
       - 'apps/reader/**'
       - 'apps/anchor/**'
       - '.github/workflows/build-web-apps.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/reader/**'
+      - 'apps/anchor/**'
+      - '.github/workflows/build-web-apps.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,6 +49,9 @@ jobs:
       - name: Install Anchor dependencies
         working-directory: apps/anchor
         run: npm install --no-audit --no-fund
+      - name: Test Anchor overnight and repeating schedule behavior
+        working-directory: apps/anchor
+        run: npm test
       - name: Typecheck and build Anchor
         working-directory: apps/anchor
         run: npm run build
