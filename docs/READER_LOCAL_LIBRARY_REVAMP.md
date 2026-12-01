@@ -1,0 +1,9 @@
+# Reader local library revamp
+
+Source design: https://www.figma.com/design/RHYnRkEyN5vUp0OE21zpcA/Untitled?node-id=11-78 (L07 Folders), and the X01 Offline home in the revamp section.
+
+This change adds a folder-domain module with a typed boundary, nested folders, breadcrumbs, folder rename and move, selection of existing imported books, safe metadata-only folder removal, and validation before organizer restoration. Legacy v1 folder objects without parentId remain roots. Membership remains many-to-many, using existing book IDs; All Books continues to list imported files. No book is copied or uploaded for folder changes. The existing renderer and narrator are unchanged. Invalid/corrupt organizer data cannot be silently overwritten. Folder data is reloaded after a backup restore.
+
+Run: cd apps/reader && npm run check:folders. Then npm ci, WORTHKIND_WEB_BUILD=1 npm run build, npm run check:reader-reliability. Test real Android device import, folder navigation, keyboard and touch input, legacy backup roundtrip, deleted book references, theme and screen sizes. This is not a finished Figma visual port, live online sync or production APK. No change to appId or signing.
+
+Review handoff: use the existing Figma styles and icon assets when performing the visual port. Preserve existing Anchor and local narration behavior. Verify app-level typecheck and physical Android behavior before merging.

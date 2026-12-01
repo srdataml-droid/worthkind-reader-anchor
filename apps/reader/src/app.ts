@@ -65,7 +65,7 @@ let storageVersion = 0;
 
 export async function startApp(): Promise<void> {
   app!.innerHTML = renderShell();
-  organizer = new Organizer(() => paintLibrary(), () => book ? {id:book.id,position:index} : undefined, position => { void jumpTo(position); });
+  organizer = new Organizer(() => paintLibrary(), () => book ? {id:book.id,position:index} : undefined, position => { void jumpTo(position); }, () => books, () => libraryBusy());
   organizer.mount();
   const wallpaper = new ReaderWallpaper(el('#preferences'), showError, remove => {
     showRecovery('Remove your saved background?', 'This removes only the resized copy in this app. Your original image stays on your device.',
@@ -277,6 +277,7 @@ function paintLibrary(): void {
   text('#book-count', visible.length + ' of ' + books.length + ' books');
   const storedBytes = books.reduce((total, item) => total + item.size + (item.cover?.size ?? 0), 0);
   text('#library-storage-summary', books.length + ' book' + (books.length === 1 ? '' : 's') + ' · ' + formatBytes(storedBytes) + ' stored in this app on your device.');
+  organizer?.refresh();
   const list = el('#library-list'); list.replaceChildren();
   for (const item of visible) {
     const card = node('article', 'book-card'); card.dataset.bookId = item.id;
@@ -297,8 +298,8 @@ function paintLibrary(): void {
   }
   const empty = el('#library-empty'); empty.hidden = visible.length > 0;
   if (!visible.length) {
-    empty.querySelector('h2')!.textContent = books.length ? 'No books match that search.' : 'Your next chapter starts here.';
-    empty.querySelector('p')!.textContent = books.length ? 'Try another title, author, or format.' : 'Choose a PDF, EPUB, or text book from your device.';
+    empty.querySelector('h2')!.textContent = organizer?.inFolder ? 'No matching books in this folder.' : books.length ? 'No books match that search.' : 'Your next chapter starts here.';
+    empty.querySelector('p')!.textContent = organizer?.inFolder ? 'Add existing books above, or change your filters.' : books.length ? 'Try another title, author, or format.' : 'Choose a PDF, EPUB, or text book from your device.';
   }
   const resume = [...books].filter(item => item.lastOpenedAt || progress.has(item.id)).sort((a, b) => lastRead(b) - lastRead(a))[0];
   const container = el('#continue-reading'); container.hidden = !resume; container.replaceChildren();
@@ -784,6 +785,7 @@ async function removeBooks(ids: readonly string[]): Promise<void> {
     if (book && removedIds.has(book.id)) await unloadBook();
     await positionWork;
     await deleteBooks([...removedIds]);
+    try { organizer?.pruneBooks([...removedIds]); } catch { notify('Books removed. Folder references could not be cleaned up; back up the library and review folders.'); }
     for (const id of removedIds) selectedBookIds.delete(id);
     if (!selectedBookIds.size) { selectingBooks = false; document.body.dataset.selecting = 'false'; }
     await refreshLibrary(); if (view === 'storage') await refreshStorage();
@@ -806,7 +808,7 @@ async function backupLibrary(): Promise<void> {
 async function restoreFromFile(file: File): Promise<void> {
   if (agreementRequired(() => void restoreFromFile(file))) return;
   if (libraryBusy()) return notify('Please wait while your library is updated.'); importing = true; restoringBooks = true; paintLibraryBusy();
-  try { cancelPreview(); await previewTask; await unloadBook(); notify('Restoring books on this device…'); const count = await restoreBackup(file); await refreshLibrary(); notify(count + ' book' + (count === 1 ? '' : 's') + ' restored.'); }
+  try { cancelPreview(); await previewTask; await unloadBook(); notify('Restoring books on this device…'); const count = await restoreBackup(file); organizer?.reload(); await refreshLibrary(); notify(count + ' book' + (count === 1 ? '' : 's') + ' restored.'); }
   catch (error) { await refreshLibrary().catch(() => {}); showError(error, () => void restoreFromFile(file)); } finally { importing = false; restoringBooks = false; paintLibraryBusy(); }
 }
 

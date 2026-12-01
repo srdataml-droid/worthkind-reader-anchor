@@ -37,6 +37,13 @@ export async function restoreLibraryBackup(file: Blob): Promise<number> {
   if (!manifest || manifest.version !== 1 || !Array.isArray(manifest.books)) throw new Error('This backup version is not supported.');
   // Validate the complete manifest before changing any stored book. Older version-one backups remain supported.
   if (manifest.books.some(item => !isValidBook(item) || !zip.file(item.entry))) throw new Error('This backup contains a missing or invalid book.');
+  const organizerEntry=zip.file('organizer.json');
+  let restoredOrganizer: unknown;
+  if (organizerEntry) {
+    try { restoredOrganizer=JSON.parse(await organizerEntry.async('text')); }
+    catch { throw new Error('Invalid organizer backup.'); }
+    if(!validateOrganizerBackup(restoredOrganizer))throw new Error('Invalid organizer backup.');
+  }
   let restored = 0;
   for (const item of manifest.books) {
     const blob = await zip.file(item.entry)!.async('blob');
@@ -61,8 +68,7 @@ export async function restoreLibraryBackup(file: Blob): Promise<number> {
     if (Number.isInteger(position) && position! >= 0) await saveProgress(book.id, Math.min(position!, book.segmentCount ? book.segmentCount - 1 : position!));
     restored++;
   }
-  const organizerEntry=zip.file('organizer.json');
-  if(organizerEntry){const restoredOrganizer:unknown=JSON.parse(await organizerEntry.async('text'));if(!validateOrganizerBackup(restoredOrganizer))throw new Error('Invalid organizer backup.');localStorage.setItem(ORGANIZER_KEY,JSON.stringify(restoredOrganizer));}
+  if(organizerEntry)localStorage.setItem(ORGANIZER_KEY,JSON.stringify(restoredOrganizer));
   return restored;
 }
 
