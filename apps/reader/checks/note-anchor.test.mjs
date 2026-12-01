@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validAnchor,resolveAnchor} from '../src/library/note-anchor.ts';
+test('repeated text resolves to the selected offset',()=>assert.deepEqual(resolveAnchor('word and word','word',{start:9,end:13}),{start:9,end:13}));
+test('ambiguous legacy quotation is not assigned incorrectly',()=>assert.equal(resolveAnchor('word and word','word'),null));
+test('uniquely identifiable legacy quotation is recovered',()=>assert.deepEqual(resolveAnchor('one two three','two'),{start:4,end:7}));
+test('changed text permits only unique recovery',()=>assert.deepEqual(resolveAnchor('new word','word',{start:0,end:4}),{start:4,end:8}));
+test('overlapping occurrences are ambiguous',()=>assert.equal(resolveAnchor('aaaa','aaa'),null));
+test('invalid offsets are rejected',()=>{assert.equal(validAnchor({start:-1,end:3},'word'),false);assert.equal(validAnchor({start:0,end:3},'word'),false);assert.equal(validAnchor({start:1.5,end:5.5},'word'),false)});
+test('missing quotes do not highlight unrelated text',()=>assert.equal(resolveAnchor('a page','missing'),null));

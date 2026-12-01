@@ -18,6 +18,7 @@
     "check:folders": "node --test checks/folder-tree.test.mjs",
     "check:plugins": "node --experimental-strip-types --test checks/capability-registry.test.mjs",
     "check:backup-crypto": "node --experimental-strip-types --test checks/encrypted-backup.test.mjs",
+    "check:note-anchors": "node --experimental-strip-types --test checks/note-anchor.test.mjs",
     "check:launcher": "node checks/launcher.mjs",
     "package:portable": "npm run build && node scripts/package-portable.mjs",
     "android:prepare": "python3 scripts/prepare-native-piper.py",

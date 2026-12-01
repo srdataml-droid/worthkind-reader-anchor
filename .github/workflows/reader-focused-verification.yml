@@ -25,7 +25,7 @@ jobs:
           cache: npm
           cache-dependency-path: apps/reader/package-lock.json
       - name: Test folder, plugin and backup crypto logic
-        run: node --experimental-strip-types --test checks/folder-tree.test.mjs checks/capability-registry.test.mjs checks/encrypted-backup.test.mjs
+        run: node --experimental-strip-types --test checks/folder-tree.test.mjs checks/capability-registry.test.mjs checks/encrypted-backup.test.mjs checks/note-anchor.test.mjs
       - name: Install locked Reader dependencies
         run: npm ci --no-audit --no-fund --onnxruntime-node-install-cuda=skip
       - name: Compile hosted Reader without neural model downloads

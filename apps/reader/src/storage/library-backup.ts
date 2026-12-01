@@ -24,7 +24,7 @@ export async function createLibraryBackup(maxSourceBytes?: number): Promise<Blob
   }
   zip.file('library.json', JSON.stringify({ version: 1, createdAt: Date.now(), books: manifestBooks }));
   const organizer = localStorage.getItem(ORGANIZER_KEY);
-  if(organizer){const parsed:unknown=JSON.parse(organizer);if(validateOrganizerBackup(parsed))zip.file('organizer.json',JSON.stringify(parsed));}
+  if(organizer){const parsed:unknown=JSON.parse(organizer);if(!validateOrganizerBackup(parsed))throw Error('Folder or note data is damaged. Backup was not created.');zip.file('organizer.json',JSON.stringify(parsed));}
   return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.novaxis.reader-backup+zip', compression: 'DEFLATE', compressionOptions: { level: 1 } });
 }
 

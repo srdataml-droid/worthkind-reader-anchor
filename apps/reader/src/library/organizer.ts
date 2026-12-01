@@ -1,7 +1,8 @@
 import { createFolder, renameFolder, moveFolder, deleteFolder, folderPath, parentOf, validateFolders, setFolderBooks, setBookFolders, removeBookReferences, visibleFolders, appendFolderBooks, type Folder } from './folder-tree.mjs';
 import type { BookRecord } from '../domain/book';
+import { resolveAnchor, validAnchor, type PassageAnchor } from './note-anchor';
 
-type Note = { id: string; book: string; position: number; quote: string; lesson: string };
+type Note = { id: string; book: string; position: number; quote: string; lesson: string; anchor?: PassageAnchor };
 type Saved = { folders: Folder[]; notes: Note[] };
 export const ORGANIZER_KEY = 'worthkind-reader-organizer-v1';
 const KEY = ORGANIZER_KEY;
@@ -9,7 +10,7 @@ export function emptyOrganizerData(): Saved { return { folders: [], notes: [] };
 export function validateOrganizerBackup(data: unknown): data is Saved {
   if (!data || typeof data !== 'object') return false;
   const s = data as Saved;
-  return validateFolders(s.folders) && Array.isArray(s.notes) && s.notes.every(n => !!n && typeof n === 'object' && typeof n.id === 'string' && typeof n.book === 'string' && Number.isInteger(n.position) && n.position >= 0 && typeof n.quote === 'string' && typeof n.lesson === 'string');
+  return validateFolders(s.folders) && Array.isArray(s.notes) && s.notes.every(n => !!n && typeof n === 'object' && typeof n.id === 'string' && typeof n.book === 'string' && Number.isInteger(n.position) && n.position >= 0 && typeof n.quote === 'string' && typeof n.lesson === 'string' && (n.anchor === undefined || validAnchor(n.anchor,n.quote)));
 }
 export class Organizer {
   private data: Saved = emptyOrganizerData();
@@ -18,7 +19,7 @@ export class Organizer {
   private raw: string | null = null;
   private readable = true;
   private bar?: HTMLElement;
-  constructor(private changed: () => void, private current: () => {id:string; position:number} | undefined, private jump: (position:number) => void, private books: () => readonly BookRecord[] = () => [], private busy: () => boolean = () => false) {
+  constructor(private changed: () => void, private current: () => {id:string; position:number} | undefined, private jump: (position:number) => void, private books: () => readonly BookRecord[] = () => [], private busy: () => boolean = () => false, private passage: (position:number) => string | undefined = () => undefined) {
     this.reload();
   }
   reload(): void {
@@ -170,8 +171,44 @@ export class Organizer {
   mount():void {
     const bar=document.createElement('section');bar.className='organizer-bar';bar.setAttribute('aria-label','Book folders');this.bar=bar;
     document.querySelector('#library-list')!.before(bar);this.renderFolders();
-    let quote='';let selectedPosition:number|undefined;const add=this.button('Highlight & note',()=>{const current=this.current();if(!current)return;if(!quote)return alert('Select text in the book first. Image-only pages do not have selectable text.');const lesson=prompt('What did you learn?');if(lesson===null)return;this.save({...this.data,notes:[...this.data.notes,{id:crypto.randomUUID(),book:current.id,position:selectedPosition??current.position,quote,lesson}]});this.restoreHighlights();alert('Highlight and learning note saved. Open Notes & highlights to revisit it.');});
-    add.onpointerdown=e=>{const s=getSelection(),host=document.querySelector('#book-text');quote=s&&host?.contains(s.anchorNode)&&host.contains(s.focusNode)?s.toString().trim():'';const parent=s?.anchorNode?.parentElement?.closest<HTMLElement>('[data-index]');selectedPosition=parent?.dataset.index===undefined?undefined:Number(parent.dataset.index);e.preventDefault();};
+    type SelectionNote = {book:string;position:number;quote:string;anchor?:PassageAnchor};
+    let selection:SelectionNote|undefined;
+    const capture=()=>{
+      const s=getSelection(),root=document.querySelector('#book-text'),current=this.current();
+      if(!s||s.isCollapsed||!s.rangeCount||!root||!current)return;
+      const range=s.getRangeAt(0);
+      if(!root.contains(range.startContainer)||!root.contains(range.endContainer))return;
+      const first=(range.startContainer.nodeType===Node.ELEMENT_NODE?range.startContainer as Element:range.startContainer.parentElement)?.closest<HTMLElement>('.reading-segment[data-index]');
+      const last=(range.endContainer.nodeType===Node.ELEMENT_NODE?range.endContainer as Element:range.endContainer.parentElement)?.closest<HTMLElement>('.reading-segment[data-index]');
+      selection=undefined;
+      if(!first||first!==last)return;
+      const position=Number(first.dataset.index);
+      if(!Number.isSafeInteger(position)||position<0)return;
+      const prefix=document.createRange();prefix.selectNodeContents(first);prefix.setEnd(range.startContainer,range.startOffset);
+      const quote=range.toString();const start=prefix.toString().length;
+      if(quote.trim())selection={book:current.id,position,quote,anchor:{start,end:start+quote.length}};
+    };
+    document.addEventListener('selectionchange',capture);
+    const add=this.button('Highlight & note',()=>{
+      capture();
+      const current=this.current();if(!current)return;
+      const chosen=selection?.book===current.id?selection:undefined;
+      // PDF canvas has no selectable text layer; allow a note on the current extracted passage instead.
+      const fallback=this.passage(current.position);
+      const selected=chosen??(fallback?{book:current.id,position:current.position,quote:fallback}:undefined);
+      if(!selected)return alert('Select text within one passage first. Image-only pages need a text layer for passage notes.');
+      if(!chosen&&!confirm('Add a note to the current passage instead of selected text?'))return;
+      const dialog=this.openDialog('Highlight and learning note');
+      const quote=document.createElement('blockquote');quote.textContent=selected.quote;
+      const label=document.createElement('label');label.textContent='What did you learn?';
+      const input=document.createElement('textarea');input.rows=5;input.maxLength=20000;label.append(input);
+      dialog.append(quote,label,this.button('Save note',()=>{
+        if(this.current()?.id!==selected.book)throw Error('The open book has changed.');
+        this.save({...this.data,notes:[...this.data.notes,{id:crypto.randomUUID(),...selected,lesson:input.value}]});
+        selection=undefined;getSelection()?.removeAllRanges();dialog.close();this.restoreHighlights();
+      }),this.button('Cancel',()=>dialog.close()));dialog.showModal();input.focus();
+    });
+    add.onpointerdown=()=>capture();
     document.querySelector('.reader-actions')!.append(add,this.button('Notes & highlights',()=>this.showNotes()));
   }
   bookControl(card:HTMLElement,id:string):void {
@@ -189,19 +226,31 @@ export class Organizer {
     const api=CSS as unknown as {highlights?:Map<string,unknown>};
     const Highlight=(window as unknown as {Highlight?:new (...ranges:Range[])=>unknown}).Highlight;
     if(!root||!current||!Highlight||!api.highlights)return;
-    const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes:Text[]=[];let value='',next:Node|null;
-    while((next=walker.nextNode())){nodes.push(next as Text);value+=next.textContent??'';}
     const ranges:Range[]=[];
-    for(const note of this.data.notes.filter(n=>n.book===current.id)){
-      const start=value.indexOf(note.quote);if(start<0)continue;let offset=0;const range=document.createRange();
-      for(const node of nodes){const end=offset+node.length;if(start>=offset&&start<end)range.setStart(node,start-offset);if(start+note.quote.length>offset&&start+note.quote.length<=end){range.setEnd(node,start+note.quote.length-offset);ranges.push(range);break;}offset=end;}
-    }
+    const notes=this.data.notes.filter(n=>n.book===current.id);
+    root.querySelectorAll<HTMLElement>('.reading-segment[data-index]').forEach(segment=>{
+      const position=Number(segment.dataset.index);
+      const relevant=notes.filter(n=>n.position===position);
+      if(!relevant.length)return;
+      const walker=document.createTreeWalker(segment,NodeFilter.SHOW_TEXT),nodes:Text[]=[];let value='',next:Node|null;
+      while((next=walker.nextNode())){nodes.push(next as Text);value+=next.textContent??'';}
+      for(const note of relevant){
+        const anchor=resolveAnchor(value,note.quote,note.anchor);if(!anchor)continue;
+        let offset=0;const range=document.createRange();let started=false;
+        for(const node of nodes){
+          const end=offset+node.length;
+          if(anchor.start>=offset&&anchor.start<end){range.setStart(node,anchor.start-offset);started=true;}
+          if(started&&anchor.end>offset&&anchor.end<=end){range.setEnd(node,anchor.end-offset);ranges.push(range);break;}
+          offset=end;
+        }
+      }
+    });
     api.highlights.set('learning-notes',new Highlight(...ranges));
   }
   private showNotes():void {
     const current=this.current();if(!current)return;const dialog=document.createElement('dialog');dialog.className='reader-dialog';const title=document.createElement('h2');title.textContent='Notes & highlights';dialog.append(title);
     const notes=this.data.notes.filter(n=>n.book===current.id);if(!notes.length)dialog.append(document.createTextNode('Select text in your book, then choose Highlight & note.'));
-    for(const n of notes){const row=document.createElement('section'),quote=document.createElement('blockquote'),lesson=document.createElement('p');quote.textContent=n.quote;lesson.textContent=n.lesson;row.append(quote,lesson,this.button('Return to passage',()=>{dialog.close();dialog.remove();this.jump(n.position);setTimeout(()=>this.restoreHighlights(),500);}),this.button('Edit',()=>{const value=prompt('What did you learn?',n.lesson);if(value!==null){this.save({...this.data,notes:this.data.notes.map(x=>x.id===n.id?{...x,lesson:value}:x)});lesson.textContent=value;n.lesson=value;}}),this.button('Delete',()=>{if(confirm('Delete this highlight and note?')){this.save({...this.data,notes:this.data.notes.filter(x=>x.id!==n.id)});row.remove();}}));dialog.append(row);}
+    for(const n of notes){const row=document.createElement('section'),quote=document.createElement('blockquote'),lesson=document.createElement('p');quote.textContent=n.quote;lesson.textContent=n.lesson;row.append(quote,lesson,this.button('Return to passage',()=>{dialog.close();dialog.remove();this.jump(n.position);setTimeout(()=>this.restoreHighlights(),500);}),this.button('Edit',()=>{const value=prompt('What did you learn?',n.lesson);if(value!==null){this.save({...this.data,notes:this.data.notes.map(x=>x.id===n.id?{...x,lesson:value}:x)});lesson.textContent=value;n.lesson=value;}}),this.button('Delete',()=>{if(confirm('Delete this highlight and note?')){this.save({...this.data,notes:this.data.notes.filter(x=>x.id!==n.id)});row.remove();this.restoreHighlights();}}));dialog.append(row);}
     dialog.append(this.button('Export notes',()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(notes,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='reading-notes.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}),this.button('Close',()=>{dialog.close();dialog.remove();}));document.body.append(dialog);dialog.showModal();
   }
 }

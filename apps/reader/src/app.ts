@@ -63,7 +63,7 @@ let storageVersion = 0;
 
 export async function startApp(): Promise<void> {
   app!.innerHTML = renderShell();
-  organizer = new Organizer(() => paintLibrary(), () => book ? {id:book.id,position:index} : undefined, position => { void jumpTo(position); }, () => books, () => libraryBusy());
+  organizer = new Organizer(() => paintLibrary(), () => book ? {id:book.id,position:index} : undefined, position => { void seekWithoutPlaying(position).catch(showError); }, () => books, () => libraryBusy(), position => content?.segments[position]?.text);
   organizer.mount();
   const wallpaper = new ReaderWallpaper(el('#preferences'), showError, remove => {
     showRecovery('Remove your saved background?', 'This removes only the resized copy in this app. Your original image stays on your device.',

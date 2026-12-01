@@ -19,3 +19,7 @@ Folder navigation now supports expand/collapse and a separate open action. Folde
 ## Encrypted backups
 
 Password-protected backup format WKRBK001: random salt, random nonce, PBKDF2-SHA256 600,000 iterations and AES-256-GCM with authenticated header. No stored password and no silent fallback to plaintext. Legacy ZIP remains explicitly available. The 64 MiB limit constrains whole-archive memory usage but Android heap usage must still be measured. No claim of app-wide database encryption or transactional cross-store restore. Cryptography round-trip, tampering, wrong password and bounds tests are included. Run `npm run check:backup-crypto`; verify Android export/restore and existing ZIP compatibility before release.
+
+## Annotation integrity
+
+Text notes now retain the precise offset within a rendered passage; ambiguous legacy quotations do not highlight an arbitrary occurrence. PDF canvas users can add a note to the currently extracted passage (not a selectable PDF rectangle); exact PDF annotation geometry remains outstanding. Opening a saved note seeks without starting narration. Export fails explicitly rather than silently omitting damaged organizer data. Seven focused note-anchor tests included.
