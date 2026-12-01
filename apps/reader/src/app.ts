@@ -1,8 +1,6 @@
 import { Organizer } from './library/organizer';
 import type { BookRecord, ParsedBook, ReadingProgress } from './domain/book';
-import { parseEpub } from './formats/epub-content';
-import { parsePdf } from './formats/pdf-content';
-import { parseTxt } from './formats/txt-content';
+import { parseLocalBook } from './formats/parser-registry';
 import { deleteBooks, getBook, getProgress, listBooks, listReadingProgress, saveProgress, updateBookMetadata } from './storage/book-store';
 import { importBookFiles, type BookImportResult } from './library/book-import';
 import { getDeviceStorageInfo, openAppStorageSettings, keepReadingScreenAwake } from './storage/device-storage';
@@ -457,7 +455,7 @@ async function performOpen(id: string, version: number): Promise<void> {
     document.body.dataset.book = 'true'; el('#player').hidden = true; el('#book-text').replaceChildren();
     text('#book-title', record.title); text('#player-title', record.title); text('#book-format', record.format.toUpperCase() + ' · ' + formatBytes(record.size));
     text('#reader-status', 'Opening your book on this device…'); setView('reader');
-    const parsed = record.format === 'pdf' ? await parsePdf(record) : record.format === 'epub' ? await parseEpub(record) : await parseTxt(record);
+    const parsed = await parseLocalBook(record);
     if (version !== bookVersion) return;
     const saved = await getProgress(record.id);
     if (version !== bookVersion) return;

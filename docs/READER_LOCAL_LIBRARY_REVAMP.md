@@ -7,3 +7,7 @@ This change adds a folder-domain module with a typed boundary, nested folders, b
 Run: cd apps/reader && npm run check:folders. Then npm ci, WORTHKIND_WEB_BUILD=1 npm run build, npm run check:reader-reliability. Test real Android device import, folder navigation, keyboard and touch input, legacy backup roundtrip, deleted book references, theme and screen sizes. This is not a finished Figma visual port, live online sync or production APK. No change to appId or signing.
 
 Review handoff: use the existing Figma styles and icon assets when performing the visual port. Preserve existing Anchor and local narration behavior. Verify app-level typecheck and physical Android behavior before merging.
+
+## Built-in capability registry
+
+PDF, EPUB and TXT parsing now pass through a closed, versioned registry; the existing parsers and PDF worker behavior are retained. Piper, Kokoro and Kitten Nano factories use the same registry and create fresh engines only when requested. Invalid capability IDs fail closed. Native Piper playback is untouched. This is a trusted application-bundled architecture, not a third-party plugin marketplace, sandbox, or permission system. Do not load untrusted executable plugins. Run `npm run check:plugins` with Node 22; integrate and test the real parser and audio providers on the existing browser and Android build before merge.

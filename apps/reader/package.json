@@ -16,6 +16,7 @@
     "android:open": "cap open android",
     "check:playback": "node checks/playback.mjs",
     "check:folders": "node --test checks/folder-tree.test.mjs",
+    "check:plugins": "node --experimental-strip-types --test checks/capability-registry.test.mjs",
     "check:launcher": "node checks/launcher.mjs",
     "package:portable": "npm run build && node scripts/package-portable.mjs",
     "android:prepare": "python3 scripts/prepare-native-piper.py",
