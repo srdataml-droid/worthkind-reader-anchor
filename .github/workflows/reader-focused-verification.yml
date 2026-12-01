@@ -1,0 +1,37 @@
+name: Reader focused verification
+on:
+  pull_request:
+    paths:
+      - 'apps/reader/**'
+      - '.github/workflows/reader-focused-verification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reader-verification-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  reader:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: apps/reader
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/reader/package-lock.json
+      - name: Test folder, plugin and backup crypto logic
+        run: node --experimental-strip-types --test checks/folder-tree.test.mjs checks/capability-registry.test.mjs checks/encrypted-backup.test.mjs
+      - name: Install locked Reader dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Compile hosted Reader without neural model downloads
+        run: WORTHKIND_WEB_BUILD=1 npm run build
+      - name: Check reading and playback regressions
+        run: |
+          node checks/native-bridge.mjs
+          node checks/epub-retention.mjs
+          npm run check:playback
