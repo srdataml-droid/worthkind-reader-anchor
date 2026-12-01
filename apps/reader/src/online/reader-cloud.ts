@@ -1,4 +1,5 @@
 /** Explicit, memory-only connected library client. Local readers never call this module automatically. */
+import type { Community, Category, Channel, Message, Membership } from './community-types';
 export type CloudConfig={origin:string;key:string};
 export type LibraryMetadata={source_id:string;title:string;author:string|null;format:'pdf'|'epub'|'txt';segment_index:number|null};
 export type CloudBook=LibraryMetadata&{owner_id:string;revision:number;updated_at:string};
@@ -81,4 +82,25 @@ export class ReaderCloud {
     const result=await this.request('/rest/v1/reader_private_library?'+query,'DELETE',undefined,session.access_token,'return=representation');
     if(!Array.isArray(result)||result.length!==1)throw Error('The cloud record changed. Refresh before deleting.');
   }
+  private async rows<T>(table:string,query:URLSearchParams):Promise<T[]>{
+    const session=this.auth();const result=await this.request('/rest/v1/'+table+'?'+query,'GET',undefined,session.access_token);
+    if(!Array.isArray(result))throw Error('Invalid server response.');return result as T[];
+  }
+  private async insert<T>(table:string,row:unknown):Promise<T>{
+    const session=this.auth();const result=await this.request('/rest/v1/'+table,'POST',row,session.access_token,'return=representation');
+    if(!Array.isArray(result)||result.length!==1)throw Error('The server did not confirm the operation.');return result[0] as T;
+  }
+  communities(){return this.rows<Community>('reader_communities',new URLSearchParams({select:'id,owner_id,name',order:'created_at.asc',limit:'200'}));}
+  memberships(){return this.rows<Membership>('reader_memberships',new URLSearchParams({select:'community_id,user_id,role',user_id:'eq.'+this.auth().user.id,limit:'200'}));}
+  createCommunity(name:string){return this.insert<Community>('reader_communities',{name,owner_id:this.auth().user.id});}
+  categories(cid:string){return this.rows<Category>('reader_categories',new URLSearchParams({select:'id,community_id,name',community_id:'eq.'+cid,order:'created_at.asc',limit:'200'}));}
+  channels(cid:string){return this.rows<Channel>('reader_channels',new URLSearchParams({select:'id,community_id,category_id,name,kind,private,book_title',community_id:'eq.'+cid,order:'created_at.asc',limit:'200'}));}
+  createCategory(cid:string,name:string){return this.insert<Category>('reader_categories',{community_id:cid,name});}
+  createChannel(cid:string,category_id:string|null,name:string,kind:Channel['kind'],privateAccess:boolean,book_title:string|null){return this.insert<Channel>('reader_channels',{community_id:cid,category_id,name,kind,private:privateAccess,book_title});}
+  messages(cid:string,ch:string){return this.rows<Message>('reader_messages',new URLSearchParams({select:'id,author_id,body,created_at',community_id:'eq.'+cid,channel_id:'eq.'+ch,order:'created_at.desc,id.desc',limit:'100'}));}
+  sendMessage(cid:string,ch:string,body:string,id:string){return this.insert<Message>('reader_messages',{id,community_id:cid,channel_id:ch,author_id:this.auth().user.id,body});}
+  async deleteMessage(id:string){const session=this.auth();const result=await this.request('/rest/v1/reader_messages?'+new URLSearchParams({id:'eq.'+id}),'DELETE',undefined,session.access_token,'return=representation');if(!Array.isArray(result)||result.length!==1)throw Error('Message was not removed. Refresh the conversation.');}
+  async invite(cid:string,channel:string|null){const result=await this.request('/rest/v1/rpc/reader_issue_invite','POST',{community:cid,channel},this.auth().access_token);if(typeof result!=='string'||!/^([a-f0-9]{64})$/.test(result))throw Error('Invalid invitation response.');return result;}
+  async redeem(code:string){const result=await this.request('/rest/v1/rpc/reader_redeem_invite','POST',{code},this.auth().access_token);if(typeof result!=='string')throw Error('The server did not confirm membership.');return result;}
+
 }

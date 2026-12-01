@@ -27,3 +27,7 @@ Text notes now retain the precise offset within a rendered passage; ambiguous le
 ## Connected foundation
 
 Added explicit Offline/Online mode, session-memory authentication and account-scoped metadata sync against actual Supabase endpoints, with an installation SQL source and five focused configuration/payload tests. No project has been provisioned; hosted API and RLS integration tests are not run. Private file upload, notes sync, sessions and communities remain unfinished. Android internet permission and privacy notice changed to support the optional connected build; no automatic uploads.
+
+## Community implementation
+
+Connected text community workspace, category/channel creation, private book groups, one-time invitations and message CRUD have been wired to actual PostgREST and RPC endpoints. SQL enables RLS and separates private invite data from the public API. Audio and shared reading positions require the real media and session services and remain unimplemented. No data is provisioned or hosted yet.
