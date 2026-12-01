@@ -116,9 +116,9 @@ create policy reader_membership_remove on public.reader_memberships for delete t
  using(role<>'owner' and (user_id=reader_internal.actor() or reader_internal.member_role(community_id)='owner' or (reader_internal.member_role(community_id)='admin' and role in ('member','moderator'))));
 create policy reader_category_read on public.reader_categories for select to authenticated using(reader_internal.member_role(community_id) is not null);
 create policy reader_category_create on public.reader_categories for insert to authenticated with check(reader_internal.can_manage(community_id));
-create function reader_internal.has_channel_membership(cid uuid,ch uuid) returns boolean language sql stable security definer set search_path='' as $
+create function reader_internal.has_channel_membership(cid uuid,ch uuid) returns boolean language sql stable security definer set search_path='' as $$
  select exists(select 1 from public.reader_channel_members where community_id=cid and channel_id=ch and user_id=reader_internal.actor())
-$;
+$$;
 revoke all on function reader_internal.has_channel_membership(uuid,uuid) from public,anon,authenticated;
 grant execute on function reader_internal.has_channel_membership(uuid,uuid) to authenticated;
 -- Evaluate the inserted row itself so INSERT ... RETURNING works under RLS.
