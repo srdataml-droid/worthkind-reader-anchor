@@ -1,0 +1,9 @@
+# Connected Reader foundation
+
+Only use a dedicated Reader project. No remote resources are created by this branch. Read Supabase's current Data API security and Auth documentation before applying schema. Create an actual CLI migration using `supabase migration new reader_private_library` and populate it from reader-private-library.sql; run RLS integration tests and advisors on a dedicated staging project first.
+
+Build environment: VITE_READER_SUPABASE_URL=https://<project-ref>.supabase.co and VITE_READER_SUPABASE_PUBLISHABLE_KEY=sb_publishable_... (never use service-role/secret keys). Set up email confirmation and production SMTP. No credentials are committed. If not configured, Online displays an explicit unavailable state; Offline continues to work.
+
+The client uses actual Supabase Auth and PostgREST endpoints. Sign in / signup, list, insert, revision-conditional update and delete of private metadata are wired. Metadata includes source ID, title, optional author, format and optional saved passage. It is not book-file sync. No notes, files or voice recordings leave the device. Sign-in tokens remain in memory; leaving Online cancels pending requests and clears local tokens; a server-side access token can remain valid until expiration. Sign-out calls the Auth endpoint. Session refresh and password recovery UX are outstanding. Source-level code only, not verified against hosted services.
+
+Before release: authenticate two real test accounts; prove A cannot read, modify, delete or insert B's rows; verify anonymous denial, metadata update conflict and account-switch isolation; verify no requests in Offline after returning from Online; test actual Android HTTPS, CSP and consent; configure email verification redirect, support contacts and current legal terms. Community text, private file storage, selective note sync and live audio are subsequent work. 

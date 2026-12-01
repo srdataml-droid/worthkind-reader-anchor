@@ -23,3 +23,7 @@ Password-protected backup format WKRBK001: random salt, random nonce, PBKDF2-SHA
 ## Annotation integrity
 
 Text notes now retain the precise offset within a rendered passage; ambiguous legacy quotations do not highlight an arbitrary occurrence. PDF canvas users can add a note to the currently extracted passage (not a selectable PDF rectangle); exact PDF annotation geometry remains outstanding. Opening a saved note seeks without starting narration. Export fails explicitly rather than silently omitting damaged organizer data. Seven focused note-anchor tests included.
+
+## Connected foundation
+
+Added explicit Offline/Online mode, session-memory authentication and account-scoped metadata sync against actual Supabase endpoints, with an installation SQL source and five focused configuration/payload tests. No project has been provisioned; hosted API and RLS integration tests are not run. Private file upload, notes sync, sessions and communities remain unfinished. Android internet permission and privacy notice changed to support the optional connected build; no automatic uploads.

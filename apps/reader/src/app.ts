@@ -1,4 +1,5 @@
 import { Organizer } from './library/organizer';
+import { OnlineView } from './online/online-view';
 import type { BookRecord, ParsedBook, ReadingProgress } from './domain/book';
 import { parseLocalBook } from './formats/parser-registry';
 import { deleteBooks, getBook, getProgress, listBooks, listReadingProgress, saveProgress, updateBookMetadata } from './storage/book-store';
@@ -19,7 +20,8 @@ import { renderShell } from './ui/shell';
 import { icon } from './ui/icons';
 import { agreementRequired, bindPrivacyControls, requestFileAccess, showPrivacyWelcome } from './privacy/privacy-controls';
 
-type View = 'library' | 'reader' | 'models' | 'storage';
+type View = 'library' | 'reader' | 'models' | 'storage' | 'online';
+let onlineView: OnlineView | undefined;
 type Settings = { model: ModelId; voices: Record<string, string>; speed: number; theme: 'paper' | 'sepia' | 'sage' | 'dark'; fontSize: number; spacing: number; width: 'narrow' | 'wide'; follow: boolean; autoScrollSpeed: number; narrationDefaults: number };
 type PackManifest = { models: { id: ModelId; bytes: number; files: number }[]; runtimeBytes: number; totalBytes: number };
 const SETTINGS_KEY = 'novaxis-reader-settings-v1';
@@ -65,6 +67,7 @@ export async function startApp(): Promise<void> {
   app!.innerHTML = renderShell();
   organizer = new Organizer(() => paintLibrary(), () => book ? {id:book.id,position:index} : undefined, position => { void seekWithoutPlaying(position).catch(showError); }, () => books, () => libraryBusy(), position => content?.segments[position]?.text);
   organizer.mount();
+  onlineView = new OnlineView(el('#view-online'), () => books, () => progress, agreementRequired);
   const wallpaper = new ReaderWallpaper(el('#preferences'), showError, remove => {
     showRecovery('Remove your saved background?', 'This removes only the resized copy in this app. Your original image stays on your device.',
       [{ label: 'Keep image', run: () => {} }, { label: 'Remove local copy', run: remove }]);
@@ -119,7 +122,7 @@ export async function startApp(): Promise<void> {
   }, undefined, showError);
   player.setSettings(currentSettings());
   persistSettings();
-  bindPrivacyControls(async () => { autoScroll.stop(); cancelPreview(); await player.pause(); });
+  bindPrivacyControls(async () => { onlineView?.leave(); if(view==='online')setView('library'); autoScroll.stop(); cancelPreview(); await player.pause(); });
   bindPlaybackControls({
     toggle: () => void togglePlayback(),
     previous: () => void jumpTo(index - 1),
@@ -222,12 +225,16 @@ export async function startApp(): Promise<void> {
 }
 
 function setView(next: View): void {
-  if (!['library', 'reader', 'models', 'storage'].includes(next)) return;
+  if (!['library', 'reader', 'models', 'storage', 'online'].includes(next)) return;
   if (next === 'reader' && !book) return notify('Choose a book from your library first.');
   if (next !== 'reader') autoScroll.stop();
   if (next !== 'models') cancelPreview();
+  if(view==='online'&&next!=='online')onlineView?.leave();
+  const enteringOnline=next==='online'&&view!=='online';
   view = next; document.body.dataset.view = view;
-  for (const name of ['library', 'reader', 'models', 'storage']) el('#view-' + name).hidden = name !== view;
+  if(enteringOnline)onlineView?.enter();
+  document.querySelectorAll<HTMLElement>('[data-reader-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.readerMode===(view==='online'?'online':'offline'))));
+  for (const name of ['library', 'reader', 'models', 'storage','online']) el('#view-' + name).hidden = name !== view;
   document.querySelectorAll<HTMLElement>('.nav-button[data-view]').forEach(button => {
     if (button.dataset.view === view) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
   });
