@@ -76,3 +76,16 @@ export function setBookFolders(folders,bookId,selectedIds){
 }
 
 export function removeBookReferences(folders,bookIds){const removed=new Set(bookIds);return folders.map(f=>({...f,books:f.books.filter(id=>!removed.has(id))}));}
+
+export function visibleFolders(folders,expanded){
+ const children=new Map();
+ for(const folder of folders){const parent=parentOf(folder);if(!children.has(parent))children.set(parent,[]);children.get(parent).push(folder);}
+ const result=[],seen=new Set(),stack=(children.get(null)??[]).slice().reverse().map(folder=>({folder,depth:0}));
+ while(stack.length){const item=stack.pop();if(seen.has(item.folder.id))continue;seen.add(item.folder.id);result.push({...item,hasChildren:(children.get(item.folder.id)?.length??0)>0});if(expanded.has(item.folder.id))for(const folder of (children.get(item.folder.id)??[]).slice().reverse())stack.push({folder,depth:item.depth+1});}
+ return result;
+}
+
+export function appendFolderBooks(folders,id,bookIds){
+ const folder=folders.find(f=>f.id===id);if(!folder)throw Error('The selected folder no longer exists.');
+ return setFolderBooks(folders,id,[...folder.books,...bookIds]);
+}

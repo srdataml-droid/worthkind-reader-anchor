@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parentOf, validateFolders, folderPath, createFolder, renameFolder, moveFolder, deleteFolder, setFolderBooks, setBookFolders, removeBookReferences } from '../src/library/folder-tree.mjs';
+import { visibleFolders, appendFolderBooks, parentOf, validateFolders, folderPath, createFolder, renameFolder, moveFolder, deleteFolder, setFolderBooks, setBookFolders, removeBookReferences } from '../src/library/folder-tree.mjs';
 
 test("legacy root folders remain valid", () => assert.equal((()=>validateFolders([{id:'a',name:'Old',books:['book1']}]))(), true));
 test("nested paths preserve parent hierarchy", () => assert.equal((()=>{let f=createFolder([], 'a','Study');f=createFolder(f,'b','Physics','a');return folderPath(f,'b').map(x=>x.name).join('/')==='Study/Physics'&&validateFolders(f)})(), true));
@@ -20,3 +20,8 @@ test("per-book multi-folder memberships retained", () => assert.equal((()=>{let 
 test("global book removal clears references", () => assert.equal((()=>{let f=createFolder([], 'a','Study');f=setFolderBooks(f,'a',['x','y']);return removeBookReferences(f,['x'])[0].books.join(',')==='y'})(), true));
 test("unknown selection target rejected", () => assert.equal((()=>{try{setFolderBooks([],'bad',['x']);return false}catch{return true}})(), true));
 test("immutable previous state", () => assert.equal((()=>{const f=createFolder([], 'a','Study');const next=setFolderBooks(f,'a',['x']);return f[0].books.length===0&&next[0].books.length===1})(), true));
+
+test('collapsed folders hide their descendants',()=>{const f=createFolder(createFolder([], 'a','Root'),'b','Child','a');assert.deepEqual(visibleFolders(f,new Set()).map(x=>x.folder.id),['a']);});
+test('expanded branch preserves nesting and order',()=>{let f=createFolder(createFolder([], 'a','Root'),'b','Child','a');f=createFolder(f,'c','Grandchild','b');assert.deepEqual(visibleFolders(f,new Set(['a','b'])).map(x=>[x.folder.id,x.depth]),[['a',0],['b',1],['c',2]]);});
+test('import assignment appends without replacing or duplicating membership',()=>{let f=createFolder([],'a','Root');f=setFolderBooks(f,'a',['old']);assert.deepEqual(appendFolderBooks(f,'a',['old','new'])[0].books,['old','new']);});
+test('import into missing destination fails without changing original data',()=>{const f=createFolder([],'a','Root');assert.throws(()=>appendFolderBooks(f,'missing',['new']),/no longer exists/);assert.deepEqual(f[0].books,[]);});

@@ -605,3 +605,5 @@ body[data-view='reader'][data-reader-format='pdf']:not([data-wallpaper='none']) 
 .organizer-choices label, .organizer-choice { display:flex; align-items:center; gap:12px; min-height:48px; padding:8px; overflow-wrap:anywhere; }
 .organizer-choices input[type="checkbox"], .organizer-choice input[type="checkbox"] { flex:none; width:20px; height:20px; accent-color:var(--accent); }
 @media(max-width:480px){.organizer-controls .button{flex:1 1 140px}.organizer-folders{grid-template-columns:1fr;}}
+
+.organizer-tree{display:grid;gap:8px;min-width:0}.organizer-tree-line{display:flex;align-items:stretch;gap:8px;padding-inline-start:calc(var(--folder-depth,0)*12px);min-width:0}.organizer-tree-line .organizer-folder-row{flex:1;min-width:0}.organizer-expand{flex:none;min-width:48px;min-height:48px;font-size:20px}.organizer-folder-row[aria-current="location"]{border-color:var(--accent)}.organizer-form{display:grid;gap:12px}.organizer-form label{display:grid;gap:8px}.organizer-form input{min-height:48px;width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--background);color:var(--text)}

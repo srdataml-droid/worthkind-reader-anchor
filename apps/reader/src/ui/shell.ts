@@ -34,7 +34,7 @@ function closeDialog(): string {
 export function renderShell(): string {
   return `<div class="app-shell">
     <aside class="desktop-sidebar" aria-label="Reader navigation">
-      <a class="brand" href="#" data-view="library"><span>Novaxis</span><small>READER · LOCAL-FIRST</small></a>
+      <a class="brand" href="#" data-view="library"><span>Worthkind</span><small>READER · LOCAL-FIRST</small></a>
       <nav class="main-navigation" aria-label="Main">${navigation()}</nav>
       <div class="privacy-note">${icon('shield-check')}<p>Your books stay in this browser. Neural voices require available model files.</p><small>No account. No subscription.<br>First web load needs an internet connection.</small><button class="button button-quiet" type="button" data-action="privacy">Privacy &amp; agreement</button></div>
     </aside>

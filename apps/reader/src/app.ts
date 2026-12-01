@@ -382,9 +382,9 @@ function lastRead(item: BookRecord): number { return Math.max(item.lastOpenedAt 
 function completion(item: BookRecord): number | undefined { const saved = progress.get(item.id); if (!saved || !item.segmentCount) return undefined; return Math.min(100, Math.round(saved.segmentIndex / Math.max(1, item.segmentCount - 1) * 100)); }
 function readingStatus(item: BookRecord): string { const value = completion(item); return value === undefined ? (item.lastOpenedAt ? 'Opened' : 'Ready to read') : value + '% through'; }
 
-async function importFiles(files: readonly File[]): Promise<void> {
+async function importFiles(files: readonly File[], destination = organizer?.selectedFolderId ?? null): Promise<void> {
   if (!files.length) return;
-  if (agreementRequired(() => void importFiles(files))) return;
+  if (agreementRequired(() => void importFiles(files, destination))) return;
   if (libraryBusy()) return notify('Please wait while your library is updated.');
   importing = true; cancelBookImport = false; paintLibraryBusy();
   const dialog = el<HTMLDialogElement>('#import-summary');
@@ -405,17 +405,22 @@ async function importFiles(files: readonly File[]): Promise<void> {
       result: result => renderImportResult(result),
     });
     void navigator.storage?.persist?.().catch(() => false);
+    const added = batch.results.filter(result => result.status === 'added');
+    let folderWarning = '';
+    if(destination && added.length) {
+      try { organizer?.attachImportedBooks(destination,added.flatMap(result=>result.book?[result.book.id]:[])); }
+      catch { folderWarning = ' Books were saved in All Books, but could not be added to the selected folder. Add them from All Books.'; }
+    }
     // A refresh failure must not change a successfully copied book into a retry candidate.
     await refreshLibrary().catch(error => notify(error instanceof Error ? error.message : 'Refresh the library to see your imported books.'));
-    const added = batch.results.filter(result => result.status === 'added');
     const retry = batch.results.filter(result => result.status === 'failed' || result.status === 'skipped').map(result => result.file);
     const notAdded = batch.results.length - added.length;
     text('#import-heading', added.length ? (added.length === 1 ? 'Your book is stored.' : 'Your books are stored.') : 'No books were added.');
-    text('#import-progress', added.length + ' added' + (notAdded ? ' · ' + notAdded + ' not added' : '') + (batch.quotaReached ? '. Make room in Local storage before trying the remaining files.' : '. Your copies stay in this app on this device.'));
+    text('#import-progress', added.length + ' added' + (notAdded ? ' · ' + notAdded + ' not added' : '') + (batch.quotaReached ? '. Make room in Local storage before trying the remaining files.' : '. Your copies stay in this app on this device.') + folderWarning);
     actions.replaceChildren();
     if (added.length === 1) actions.append(action('Open book', 'button button-primary', () => { dialog.close(); void openBook(added[0].book!.id); }));
     else actions.append(action('Open library', 'button button-primary', () => { dialog.close(); setView('library'); }));
-    if (retry.length) actions.append(action('Retry remaining', 'button button-secondary', () => void importFiles(retry)));
+    if (retry.length) actions.append(action('Retry remaining', 'button button-secondary', () => void importFiles(retry, destination)));
     if (batch.quotaReached) actions.append(action('Manage storage', 'button button-secondary', () => { dialog.close(); setView('storage'); }));
     actions.append(action('Done', 'button button-quiet', () => dialog.close()));
   } catch (error) {

@@ -9,3 +9,6 @@ export function deleteFolder(folders: readonly Folder[], id: string): Folder[];
 export function setFolderBooks(folders: readonly Folder[], id: string, bookIds: readonly string[]): Folder[];
 export function setBookFolders(folders: readonly Folder[], bookId: string, selectedIds: readonly string[]): Folder[];
 export function removeBookReferences(folders: readonly Folder[], bookIds: readonly string[]): Folder[];
+
+export function visibleFolders(folders: readonly Folder[], expanded: ReadonlySet<string>): { folder: Folder; depth: number; hasChildren: boolean }[];
+export function appendFolderBooks(folders: readonly Folder[], id: string, bookIds: readonly string[]): Folder[];

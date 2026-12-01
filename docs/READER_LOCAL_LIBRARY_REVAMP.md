@@ -11,3 +11,7 @@ Review handoff: use the existing Figma styles and icon assets when performing th
 ## Built-in capability registry
 
 PDF, EPUB and TXT parsing now pass through a closed, versioned registry; the existing parsers and PDF worker behavior are retained. Piper, Kokoro and Kitten Nano factories use the same registry and create fresh engines only when requested. Invalid capability IDs fail closed. Native Piper playback is untouched. This is a trusted application-bundled architecture, not a third-party plugin marketplace, sandbox, or permission system. Do not load untrusted executable plugins. Run `npm run check:plugins` with Node 22; integrate and test the real parser and audio providers on the existing browser and Android build before merge.
+
+## Local interactions follow-up
+
+Folder navigation now supports expand/collapse and a separate open action. Folder creation and rename use native HTML dialogs with inline validation. Imports initiated in a folder attach successfully copied IDs to that exact destination, preserve existing membership, and keep completed copies in All Books if folder assignment fails. Retries preserve the original destination. Application display labels are updated to Worthkind Reader; package name, origin, storage keys and signing remain unchanged. Cross-store import and organizer writes are not atomic, so the UI explicitly reports partial success. Added four folder-domain tests. Full runtime, layout and upgrade verification remains pending.

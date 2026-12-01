@@ -1,4 +1,4 @@
-import { createFolder, renameFolder, moveFolder, deleteFolder, folderPath, parentOf, validateFolders, setFolderBooks, setBookFolders, removeBookReferences, type Folder } from './folder-tree.mjs';
+import { createFolder, renameFolder, moveFolder, deleteFolder, folderPath, parentOf, validateFolders, setFolderBooks, setBookFolders, removeBookReferences, visibleFolders, appendFolderBooks, type Folder } from './folder-tree.mjs';
 import type { BookRecord } from '../domain/book';
 
 type Note = { id: string; book: string; position: number; quote: string; lesson: string };
@@ -14,6 +14,7 @@ export function validateOrganizerBackup(data: unknown): data is Saved {
 export class Organizer {
   private data: Saved = emptyOrganizerData();
   private selected = '';
+  private expanded = new Set<string>();
   private raw: string | null = null;
   private readable = true;
   private bar?: HTMLElement;
@@ -33,9 +34,9 @@ export class Organizer {
     }
     this.renderFolders();
   }
-  private save(next: Saved): void {
+  private save(next: Saved, allowBusy = false): void {
     if (!this.readable) throw new Error('Saved folder data could not be read. Restore a valid backup before editing folders or notes.');
-    if (this.busy()) throw new Error('Wait for the library update to finish.');
+    if (this.busy() && !allowBusy) throw new Error('Wait for the library update to finish.');
     if (localStorage.getItem(KEY) !== this.raw) {
       this.reload();
       throw new Error('Your folder data changed. Try again with the latest library.');
@@ -46,12 +47,23 @@ export class Organizer {
     this.raw = raw; this.data = next;
   }
   get inFolder(): boolean { return this.selected !== ''; }
+  get selectedFolderId(): string | null { return this.selected || null; }
+  attachImportedBooks(folderId: string, ids: readonly string[]): void {
+    if (!ids.length) return;
+    this.save({...this.data,folders:appendFolderBooks(this.data.folders,folderId,ids)},true);
+    this.renderFolders();
+  }
   includes(id:string):boolean { return !this.selected || !!this.data.folders.find(f=>f.id===this.selected)?.books.includes(id); }
   private button(label:string,run:()=>void):HTMLButtonElement {
     const b=document.createElement('button');b.type='button';b.className='button button-secondary';b.textContent=label;
     b.onclick=()=>{try{run();}catch(e){alert(e instanceof Error?e.message:String(e));}};return b;
   }
-  private navigate(id: string): void { this.selected = id; this.renderFolders(); this.changed(); }
+  private navigate(id: string): void {
+    if(this.busy()) throw new Error('Wait for the library update to finish.');
+    this.selected = id;
+    if(id) for(const f of folderPath(this.data.folders,id)) this.expanded.add(f.id);
+    this.renderFolders(); this.changed();
+  }
   private updateFolders(folders: Folder[]): void { this.save({...this.data,folders}); this.renderFolders(); this.changed(); }
   refresh(): void { this.renderFolders(); }
   pruneBooks(ids: readonly string[]): void {
@@ -80,12 +92,13 @@ export class Organizer {
     }
     const folder=this.data.folders.find(f=>f.id===this.selected);
     const create=this.button(folder?'Create subfolder':'Create folder',()=>{
-      const name=prompt('Folder name')?.trim();if(!name)return;
-      const id=crypto.randomUUID();this.updateFolders(createFolder(this.data.folders,id,name,folder?.id??null));this.navigate(id);
+      this.folderNameDialog(folder?'Create subfolder':'Create folder','',name=>{
+        const id=crypto.randomUUID();this.updateFolders(createFolder(this.data.folders,id,name,folder?.id??null));this.navigate(id);
+      });
     });controls.append(create);
     if(folder) {
       controls.append(this.button('Add existing books',()=>this.chooseBooks(folder.id)),this.button('Rename',()=>{
-        const name=prompt('Folder name',folder.name)?.trim();if(name)this.updateFolders(renameFolder(this.data.folders,folder.id,name));
+        this.folderNameDialog('Rename folder',folder.name,name=>this.updateFolders(renameFolder(this.data.folders,folder.id,name)));
       }),this.button('Move folder',()=>this.chooseParent(folder.id)),this.button('Remove folder',()=>{
         if(!confirm('Remove this folder? Its books will stay in All Books and any other folders.'))return;
         const next=deleteFolder(this.data.folders,folder.id);this.save({...this.data,folders:next});this.navigate(parentOf(folder)??'');
@@ -96,18 +109,41 @@ export class Organizer {
     crumbs.append(this.button('Library',()=>this.navigate('')));
     if(folder)for(const f of folderPath(this.data.folders,folder.id)){const b=this.button(f.name,()=>this.navigate(f.id));if(f.id===folder.id)b.setAttribute('aria-current','location');crumbs.append(b);}
     bar.append(crumbs);
-    const children=this.data.folders.filter(f=>parentOf(f)===(folder?.id??null));
-    const grid=document.createElement('div');grid.className='organizer-folders';
+    const rows=visibleFolders(this.data.folders,this.expanded);
+    const grid=document.createElement('div');grid.className='organizer-tree';
     const ids=new Set(this.books().map(b=>b.id));
-    for(const f of children){
+    for(const {folder:f,depth,hasChildren} of rows){
+      const line=document.createElement('div');line.className='organizer-tree-line';line.style.setProperty('--folder-depth',String(Math.min(depth,8)));
       const row=this.button('',()=>this.navigate(f.id));row.className='organizer-folder-row';
+      if(f.id===this.selected)row.setAttribute('aria-current','location');
       const title=document.createElement('strong');title.textContent=f.name;
       const detail=document.createElement('small');const count=new Set(f.books.filter(id=>ids.has(id))).size;
       const childCount=this.data.folders.filter(x=>parentOf(x)===f.id).length;
       detail.textContent=count+' book'+(count===1?'':'s')+(childCount?' · '+childCount+' subfolder'+(childCount===1?'':'s'):'');
-      row.append(title,detail);grid.append(row);
+      row.append(title,detail);
+      if(hasChildren){
+        const expand=this.button(this.expanded.has(f.id)?'▾':'›',()=>{
+          if(this.expanded.has(f.id))this.expanded.delete(f.id);else this.expanded.add(f.id);
+          this.renderFolders();
+          this.bar?.querySelector<HTMLButtonElement>('[data-folder-toggle="'+CSS.escape(f.id)+'"]')?.focus();
+        });
+        expand.className='button button-secondary organizer-expand';expand.dataset.folderToggle=f.id;
+        expand.setAttribute('aria-label',(this.expanded.has(f.id)?'Collapse ':'Expand ')+f.name);expand.setAttribute('aria-expanded',String(this.expanded.has(f.id)));line.append(expand);
+      }
+      line.append(row);grid.append(line);
     }
-    if(children.length)bar.append(grid);
+    if(rows.length)bar.append(grid);
+  }
+  private folderNameDialog(title:string,initial:string,save:(name:string)=>void):void {
+    const dialog=this.openDialog(title);
+    const form=document.createElement('form');form.className='organizer-form';
+    const label=document.createElement('label');label.textContent='Folder name';
+    const input=document.createElement('input');input.type='text';input.required=true;input.maxLength=120;input.value=initial;label.append(input);
+    const error=document.createElement('p');error.setAttribute('role','alert');
+    const submit=document.createElement('button');submit.type='submit';submit.className='button button-primary';submit.textContent='Save folder';
+    form.append(label,error,submit,this.button('Cancel',()=>dialog.close()));
+    form.onsubmit=e=>{e.preventDefault();try{save(input.value);dialog.close();}catch(err){error.textContent=err instanceof Error?err.message:String(err);}};
+    dialog.append(form);dialog.showModal();input.focus();
   }
   private chooseBooks(folderId:string): void {
     const folder=this.data.folders.find(f=>f.id===folderId);if(!folder)throw new Error('Folder no longer exists.');
