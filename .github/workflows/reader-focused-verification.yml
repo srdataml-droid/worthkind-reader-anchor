@@ -14,6 +14,13 @@ jobs:
   reader:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: reader-test-only
+          POSTGRES_DB: reader_test
+        options: --health-cmd="pg_isready -U postgres" --health-interval=5s --health-timeout=5s --health-retries=10
     defaults:
       run:
         working-directory: apps/reader
@@ -26,6 +33,13 @@ jobs:
           cache-dependency-path: apps/reader/package-lock.json
       - name: Test folder, plugin and backup crypto logic
         run: node --experimental-strip-types --test checks/folder-tree.test.mjs checks/capability-registry.test.mjs checks/encrypted-backup.test.mjs checks/note-anchor.test.mjs checks/reader-cloud.test.mjs
+      - name: Verify SQL permissions on an isolated Postgres service
+        env:
+          DB_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          for file in checks/sql/auth-fixture.sql backend/reader-private-library.sql backend/reader-communities.sql checks/sql/reader-policies.sql; do
+            docker exec -i "$DB_CONTAINER" psql -X -U postgres -d reader_test -v ON_ERROR_STOP=1 < "$file"
+          done
       - name: Install locked Reader dependencies
         run: npm ci --no-audit --no-fund --onnxruntime-node-install-cuda=skip
       - name: Compile hosted Reader without neural model downloads

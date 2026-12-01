@@ -12,7 +12,7 @@ export function communityMarkup(){return `<section id="online-community" hidden>
 
 export class CommunityView {
   private active=false;private busy=false;private version=0;private timer?:number;
-  private community?:Community;private channel?:Channel;
+  private community?:Community;private channel?:Channel;private draftChannel?:string;private inviteDialog?:HTMLDialogElement;
   private communities:Community[]=[];private memberships:Membership[]=[];private categories:Category[]=[];private channels:Channel[]=[];private messages:Message[]=[];
   constructor(private readonly root:HTMLElement,private readonly client:ReaderCloud){
     this.el('#community-refresh').onclick=()=>void this.run(()=>this.refresh());
@@ -21,8 +21,8 @@ export class CommunityView {
   }
   private el(selector:string){return this.root.querySelector<HTMLElement>(selector)!;}
   private button(label:string,work:()=>void|Promise<void>){const b=document.createElement('button');b.type='button';b.className='button button-secondary';b.textContent=label;b.disabled=this.busy;b.onclick=()=>void this.run(async()=>{await work();});return b;}
-  enter(){if(this.active)return;this.active=true;this.root.hidden=false;void this.run(()=>this.refresh());this.timer=window.setInterval(()=>{if(this.active&&!this.busy&&this.channel&&document.visibilityState==='visible')void this.run(()=>this.refreshMessages(),true);},12000);}
-  leave(){this.active=false;this.version++;this.busy=false;if(this.timer!==undefined)window.clearInterval(this.timer);this.timer=undefined;this.community=undefined;this.channel=undefined;this.communities=[];this.memberships=[];this.categories=[];this.channels=[];this.messages=[];this.root.hidden=true;this.render();}
+  enter(){if(this.active)return;this.active=true;this.root.hidden=false;void this.run(()=>this.refresh());this.timer=window.setInterval(()=>{if(this.active&&!this.busy&&this.channel&&document.visibilityState==='visible'&&!this.root.contains(document.activeElement))void this.run(()=>this.refreshMessages(),true);},12000);}
+  leave(){this.active=false;this.version++;this.busy=false;if(this.timer!==undefined)window.clearInterval(this.timer);this.timer=undefined;this.inviteDialog?.close();this.inviteDialog=undefined;this.draftChannel=undefined;this.community=undefined;this.channel=undefined;this.communities=[];this.memberships=[];this.categories=[];this.channels=[];this.messages=[];this.root.hidden=true;this.render();}
   private status(message:string){if(this.active)this.el('#community-status').textContent=message;}
   private async run(work:()=>Promise<void>,quiet=false){
     if(!this.active||this.busy||!this.client.user)return;const version=this.version;this.busy=true;
@@ -49,11 +49,12 @@ export class CommunityView {
     this.heading(dialog,'One-time invitation','h2');const description=document.createElement('p');description.textContent='Share this code privately with the intended reader. It expires in 24 hours and can be used once.';
     const input=document.createElement('input');input.value=code;input.readOnly=true;input.setAttribute('aria-label','Invitation code');
     const close=document.createElement('button');close.type='button';close.className='button button-secondary';close.textContent='Close';close.onclick=()=>dialog.close();
-    dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.append(description,input,close);document.body.append(dialog);dialog.showModal();input.select();
+    this.inviteDialog=dialog;dialog.addEventListener('close',()=>{this.inviteDialog=undefined;dialog.remove();},{once:true});dialog.append(description,input,close);document.body.append(dialog);dialog.showModal();input.select();
   });}
   private render(){
     const list=this.el('#community-list'),channels=this.el('#community-channels'),chat=this.el('#community-conversation');
-    const draft=chat.querySelector<HTMLTextAreaElement>('textarea')?.value??'';
+    const draft=this.channel?.id===this.draftChannel?chat.querySelector<HTMLTextAreaElement>('textarea')?.value??'':'';
+    this.draftChannel=this.channel?.id;
     list.replaceChildren();channels.replaceChildren();chat.replaceChildren();
     if(!this.active||!this.client.user)return;
     this.heading(list,'Communities');
@@ -81,7 +82,7 @@ export class CommunityView {
     if(ch.book_title){const p=document.createElement('p');p.textContent='Reading focus: '+ch.book_title;chat.append(p);}
     const actions=document.createElement('div');actions.className='online-actions';actions.append(this.button('Refresh chat',()=>this.refreshMessages()));if(manage&&ch.private)actions.append(this.button('Invite to private channel',()=>this.invite(c.id,ch.id)));chat.append(actions);
     const feed=document.createElement('div');feed.className='community-messages';feed.setAttribute('aria-label','Latest messages');
-    const user=this.client.user;
+    const user=this.client.user;if(!user)return;
     for(const m of this.messages){const entry=document.createElement('article');const meta=document.createElement('small');meta.textContent=(m.author_id===user.id?'You':'Reader '+m.author_id.slice(0,8))+' · '+new Date(m.created_at).toLocaleString();const body=document.createElement('p');body.textContent=m.body;entry.append(meta,body);if(m.author_id===user.id||manage||role==='moderator')entry.append(this.button('Remove message',async()=>{if(confirm('Remove this message from the channel?')){await this.client.deleteMessage(m.id);await this.refreshMessages();}}));feed.append(entry);}chat.append(feed);
     const form=document.createElement('form');form.className='organizer-form';const input=document.createElement('textarea');input.required=true;input.maxLength=4000;input.rows=3;input.setAttribute('aria-label','Message');input.value=draft;const send=document.createElement('button');send.type='submit';send.className='button button-primary';send.textContent='Send message';form.append(input,send);
     form.onsubmit=e=>{e.preventDefault();const message=input.value.trim();if(!message)return;void this.run(async()=>{await this.client.sendMessage(c.id,ch.id,message,crypto.randomUUID());input.value='';await this.refreshMessages();});};chat.append(form);
