@@ -27,7 +27,7 @@ jobs:
       - name: Test folder, plugin and backup crypto logic
         run: node --experimental-strip-types --test checks/folder-tree.test.mjs checks/capability-registry.test.mjs checks/encrypted-backup.test.mjs
       - name: Install locked Reader dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm ci --no-audit --no-fund --onnxruntime-node-install-cuda=skip
       - name: Compile hosted Reader without neural model downloads
         run: WORTHKIND_WEB_BUILD=1 npm run build
       - name: Check reading and playback regressions
