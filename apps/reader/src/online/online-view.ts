@@ -26,9 +26,9 @@ export class OnlineView{
     const config=cloudConfig(import.meta.env.VITE_READER_SUPABASE_URL,import.meta.env.VITE_READER_SUPABASE_PUBLISHABLE_KEY);
     this.client=config?new ReaderCloud(config):null;
     const auth=this.root.querySelector<HTMLFormElement>('#online-auth')!;
-    auth.onsubmit=e=>{e.preventDefault();const submit=(e as SubmitEvent).submitter as HTMLButtonElement|null;const data=new FormData(auth);const email=String(data.get('email')??'').trim();const password=String(data.get('password')??'');auth.reset();const work=()=>void this.run(async()=>{if(submit?.value==='signup'){if(password.length<12)throw Error('Use at least 12 characters for your password.');await this.client!.signUp(email,password);this.status('Check your email to confirm your account, then sign in.');}else{await this.client!.signIn(email,password);await this.refresh();}});if(!this.permitted(work))work();};
+    auth.onsubmit=e=>{e.preventDefault();const submit=(e as SubmitEvent).submitter as HTMLButtonElement|null;const data=new FormData(auth);const email=String(data.get('email')??'').trim();const password=String(data.get('password')??'');auth.reset();const work=()=>void this.run(async()=>{this.rows=[];if(submit?.value==='signup'){if(password.length<12)throw Error('Use at least 12 characters for your password.');const generation=this.generation;await this.client!.signUp(email,password);if(generation===this.generation)this.status('Check your email to confirm your account, then sign in.');}else{await this.client!.signIn(email,password);await this.refresh();}});if(!this.permitted(work))work();};
     this.root.querySelector<HTMLButtonElement>('#online-refresh')!.onclick=()=>void this.run(()=>this.refresh());
-    this.root.querySelector<HTMLButtonElement>('#online-signout')!.onclick=()=>void this.run(async()=>{try{await this.client!.signOut();this.status('Signed out.');}finally{this.rows=[];this.render();}});
+    this.root.querySelector<HTMLButtonElement>('#online-signout')!.onclick=()=>void this.run(async()=>{const generation=this.generation;this.rows=[];try{await this.client!.signOut();if(generation===this.generation)this.status('Signed out.');}finally{if(generation===this.generation)this.render();}});
     this.root.querySelector<HTMLFormElement>('#online-sync')!.onsubmit=e=>{e.preventDefault();void this.run(async()=>{
       const id=this.root.querySelector<HTMLSelectElement>('#online-local-book')!.value;const book=this.books().find(x=>x.id===id);if(!book)throw Error('Choose a local book.');
       const include=this.root.querySelector<HTMLInputElement>('#online-progress')!.checked;
@@ -56,7 +56,7 @@ export class OnlineView{
     this.root.querySelector<HTMLElement>('#online-auth')!.hidden=!this.active||!this.client||!!user;
     this.root.querySelector<HTMLElement>('#online-library')!.hidden=!user;
     const list=this.root.querySelector<HTMLElement>('#online-books')!;list.replaceChildren();
-    if(user)for(const row of this.rows){
+    if(user)for(const row of this.rows.filter(row=>row.owner_id===user.id)){
       const card=document.createElement('article');card.className='organizer-folder-row';
       const title=document.createElement('strong');title.textContent=row.title;
       const detail=document.createElement('small');detail.textContent=row.format.toUpperCase()+' · metadata only'+(row.segment_index!==null?' · passage '+(row.segment_index+1):'');

@@ -19,7 +19,8 @@ export class ReaderCloud {
   private session?:Session;
   private controller=new AbortController();
   private generation=0;
-  constructor(private readonly config:CloudConfig){}
+  private readonly config:CloudConfig;
+  constructor(config:CloudConfig){this.config=config;}
   get user(){return this.session&&this.session.expires_at>Date.now()/1000+5?this.session.user:undefined;}
   disconnect(){this.generation++;this.controller.abort();this.controller=new AbortController();this.session=undefined;}
   private async request(path:string,method='GET',body?:unknown,token?:string,prefer?:string):Promise<unknown>{
