@@ -131,8 +131,9 @@ public class LocalFilesPlugin extends Plugin {
         }
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("application/zip");
-        intent.putExtra(Intent.EXTRA_TITLE, "novaxis-reader-backup.zip");
+        boolean encrypted = Boolean.TRUE.equals(call.getBoolean("encrypted", false));
+        intent.setType(encrypted ? "application/octet-stream" : "application/zip");
+        intent.putExtra(Intent.EXTRA_TITLE, encrypted ? "worthkind-reader-backup.wkbackup" : "worthkind-reader-backup.zip");
         startActivityForResult(call, intent, "saveResult");
     }
 

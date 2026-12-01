@@ -15,3 +15,7 @@ PDF, EPUB and TXT parsing now pass through a closed, versioned registry; the exi
 ## Local interactions follow-up
 
 Folder navigation now supports expand/collapse and a separate open action. Folder creation and rename use native HTML dialogs with inline validation. Imports initiated in a folder attach successfully copied IDs to that exact destination, preserve existing membership, and keep completed copies in All Books if folder assignment fails. Retries preserve the original destination. Application display labels are updated to Worthkind Reader; package name, origin, storage keys and signing remain unchanged. Cross-store import and organizer writes are not atomic, so the UI explicitly reports partial success. Added four folder-domain tests. Full runtime, layout and upgrade verification remains pending.
+
+## Encrypted backups
+
+Password-protected backup format WKRBK001: random salt, random nonce, PBKDF2-SHA256 600,000 iterations and AES-256-GCM with authenticated header. No stored password and no silent fallback to plaintext. Legacy ZIP remains explicitly available. The 64 MiB limit constrains whole-archive memory usage but Android heap usage must still be measured. No claim of app-wide database encryption or transactional cross-store restore. Cryptography round-trip, tampering, wrong password and bounds tests are included. Run `npm run check:backup-crypto`; verify Android export/restore and existing ZIP compatibility before release.

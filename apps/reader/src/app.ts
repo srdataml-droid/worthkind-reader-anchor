@@ -14,7 +14,7 @@ import { ZoomGesture } from './reader/zoom-gesture';
 import { ReaderWallpaper } from './reader/wallpaper';
 import { bindPlaybackControls, normalizedSpeed, paintSpeed } from './reader/playback-controls';
 import { listPiperPacks, importPiperPack, deletePiperPack } from './storage/voice-packs';
-import { downloadBackup, restoreBackup } from './settings/backup-view';
+import { askBackupPassword, downloadBackup, prepareBackupForRestore, restoreBackup } from './settings/backup-view';
 import { renderShell } from './ui/shell';
 import { icon } from './ui/icons';
 import { agreementRequired, bindPrivacyControls, requestFileAccess, showPrivacyWelcome } from './privacy/privacy-controls';
@@ -191,6 +191,7 @@ export async function startApp(): Promise<void> {
   on('#model', 'change', event => selectModel((event.currentTarget as HTMLSelectElement).value as ModelId));
   on('#voice', 'change', event => selectVoice((event.currentTarget as HTMLSelectElement).value));
   on('#export-library', 'click', () => requestFileAccess('backup', () => void backupLibrary()));
+  on('#export-library-legacy', 'click', () => requestFileAccess('backup', () => void backupLibrary(false)));
   on('#import-backup-label', 'click', () => requestFileAccess('restore', () => el<HTMLInputElement>('#import-backup').click()));
   on('#file-picker', 'change', event => { const input = event.currentTarget as HTMLInputElement; const files = Array.from(input.files ?? []); if (files.length) void importFiles(files); input.value = ''; });
   on('#select-books', 'click', () => setBookSelection(!selectingBooks));
@@ -359,6 +360,7 @@ function libraryBusy(): boolean { return importing || deletingBooks; }
 function paintLibraryBusy(): void {
   document.querySelectorAll<HTMLButtonElement>('[data-action="add-book"]').forEach(button => { button.disabled = libraryBusy(); });
   el<HTMLButtonElement>('#export-library').disabled = libraryBusy();
+  el<HTMLButtonElement>('#export-library-legacy').disabled = libraryBusy();
   el<HTMLInputElement>('#import-backup').disabled = libraryBusy();
   el('#import-backup-label').setAttribute('aria-disabled', String(libraryBusy()));
   el<HTMLButtonElement>('#import-backup-label').disabled = libraryBusy();
@@ -803,15 +805,22 @@ async function unloadBook(): Promise<void> {
   el('#book-text').replaceChildren(); book = undefined; content = undefined; openingBook = false;
   document.body.dataset.book = 'false'; el('#player').hidden = true; setView('library');
 }
-async function backupLibrary(): Promise<void> {
-  if (libraryBusy()) return notify('Please wait while your library is updated.');
-  const button = el<HTMLButtonElement>('#export-library'); button.disabled = true;
-  try { await positionWork; await downloadBackup(); notify('Library backup saved. Keep it in your own storage.'); } catch (error) { showError(error, () => void backupLibrary()); } finally { button.disabled = false; }
+async function backupLibrary(encrypted = true): Promise<void> {
+  if (libraryBusy()) return;
+  let password: string | undefined;
+  if(encrypted) {
+    const chosen=await askBackupPassword('create');if(chosen===null)return;password=chosen;
+  } else if(!confirm('Export an unencrypted ZIP? Anyone with this file can read your books, notes and reading positions.'))return;
+  if(libraryBusy())return;
+  importing=true;paintLibraryBusy();
+  try { await positionWork; await downloadBackup(password); notify(encrypted?'Encrypted library backup saved. Keep your password safe.':'Unencrypted library backup saved. Store it privately.'); }
+  catch (error) { showError(error, () => void backupLibrary(encrypted)); }
+  finally { password=undefined;importing=false;paintLibraryBusy(); }
 }
 async function restoreFromFile(file: File): Promise<void> {
   if (agreementRequired(() => void restoreFromFile(file))) return;
   if (libraryBusy()) return notify('Please wait while your library is updated.'); importing = true; restoringBooks = true; paintLibraryBusy();
-  try { cancelPreview(); await previewTask; await unloadBook(); notify('Restoring books on this device…'); const count = await restoreBackup(file); organizer?.reload(); await refreshLibrary(); notify(count + ' book' + (count === 1 ? '' : 's') + ' restored.'); }
+  try { const prepared=await prepareBackupForRestore(file);if(prepared===null)return;cancelPreview(); await previewTask; await unloadBook(); notify('Restoring books on this device…'); const count = await restoreBackup(prepared); organizer?.reload(); await refreshLibrary(); notify(count + ' book' + (count === 1 ? '' : 's') + ' restored.'); }
   catch (error) { await refreshLibrary().catch(() => {}); showError(error, () => void restoreFromFile(file)); } finally { importing = false; restoringBooks = false; paintLibraryBusy(); }
 }
 

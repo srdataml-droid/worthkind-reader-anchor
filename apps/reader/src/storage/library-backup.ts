@@ -7,9 +7,10 @@ type BackupBook = Omit<BookRecord, 'file' | 'cover'> & { entry: string; coverEnt
 type BackupManifest = { version: 1; createdAt: number; books: BackupBook[] };
 const coverTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
 
-export async function createLibraryBackup(): Promise<Blob> {
+export async function createLibraryBackup(maxSourceBytes?: number): Promise<Blob> {
   const zip = new JSZip();
   const books = await listBooks();
+  if(maxSourceBytes!==undefined&&books.reduce((total,book)=>total+book.file.size+(book.cover?.size??0),0)>maxSourceBytes)throw new Error('This library exceeds the current 64 MiB encrypted backup limit. Your library has not changed.');
   const manifestBooks: BackupBook[] = [];
   for (const [index, book] of books.entries()) {
     const entry = 'books/' + index + '.' + book.format;
