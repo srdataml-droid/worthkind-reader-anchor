@@ -27,7 +27,7 @@ export class OnlineView{
   private community?:CommunityView;private tab:'library'|'community'='library';
   private active=false;private busy=false;private generation=0;private rows:CloudBook[]=[];
   constructor(private readonly root:HTMLElement,private readonly books:()=>readonly BookRecord[],private readonly progress:()=>ReadonlyMap<string,ReadingProgress>,private readonly permitted:(work:()=>void)=>boolean){
-    const config=cloudConfig(import.meta.env.VITE_READER_SUPABASE_URL,import.meta.env.VITE_READER_SUPABASE_PUBLISHABLE_KEY);
+    const config=cloudConfig(undefined,undefined);
     this.client=config?new ReaderCloud(config):null;
     if(this.client)this.community=new CommunityView(this.root.querySelector<HTMLElement>('#online-community')!,this.client);
     this.root.querySelector<HTMLButtonElement>('#online-library-tab')!.onclick=()=>{this.tab='library';this.render();};

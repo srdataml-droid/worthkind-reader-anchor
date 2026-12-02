@@ -24,13 +24,13 @@ export const modelCatalog: ModelOption[] = [
   {
     id: 'kokoro',
     label: 'Kokoro',
-    detail: '28 included English voices. Compare a few to find your preferred reading sound.',
+    detail: '28 English voice choices when the local Kokoro pack is installed.',
     voices: kokoroIds.map((id) => ({ id, label: title(id.split('_')[1]) + ' · ' + (id.startsWith('a') ? 'US English' : 'British English'), model: 'kokoro' })),
   },
   {
     id: 'kitten-nano',
     label: 'Kitten Nano',
-    detail: 'Small model. Eight bundled voices.',
+    detail: 'Small model with eight voice choices when its local pack is installed.',
     voices: ['bella', 'jasper', 'luna', 'bruno', 'rosie', 'hugo', 'kiki', 'leo'].map((id) => ({
       id,
       label: title(id),

@@ -1,0 +1,5 @@
+# Worthkind Reader 1.9 offline Android edition
+
+Derived from PR #2 commit d517dbe4a8cc93fcf4aaea452f6847740b72b5e8. Online work remains in that PR but is disconnected from the app entry point on this delivery branch. The Android Internet permission is explicitly removed, CSP allows same-origin local resources only, and privacy text matches this scope. Application ID and storage names remain unchanged; version code is 14. Build uses a debug signature for personal testing, not a production signing key. Never uninstall a previous Reader to circumvent a signature mismatch.
+
+The dedicated CI workflow builds Reader alone, verifies the signed APK and its permissions, checks the packaged native Lessac model, and uploads the APK, SHA-256, signature information and installation notice. Existing full speech pack preparation is attempted; if it fails, the artifact explicitly identifies the native Piper and imported Piper runtime only fallback. No silent claim of extra voices. Real device playback, data upgrade and Figma visual parity still need acceptance.

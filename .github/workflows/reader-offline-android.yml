@@ -1,0 +1,93 @@
+name: Worthkind Reader offline Android
+on:
+  push:
+    branches: ['chatgpt/reader-offline-android']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reader-offline-android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  reader:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/reader/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+      - name: Android SDK
+        run: |
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+          yes | sdkmanager --licenses >/dev/null || true
+      - name: Install and test Reader
+        working-directory: apps/reader
+        run: |
+          npm ci --no-audit --no-fund --onnxruntime-node-install-cuda=skip
+          node --experimental-strip-types --test checks/folder-tree.test.mjs checks/capability-registry.test.mjs checks/encrypted-backup.test.mjs checks/note-anchor.test.mjs
+          node checks/native-bridge.mjs
+          node checks/epub-retention.mjs
+          npm run check:playback
+      - name: Prepare verified native Piper model
+        working-directory: apps/reader
+        run: python3 scripts/prepare-native-piper.py
+      - name: Bundle all existing offline speech packs when available
+        id: models
+        working-directory: apps/reader
+        run: |
+          if timeout 480 npm run models:prepare; then
+            echo "full=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Additional voice pack preparation failed. Building native Piper and imported Piper runtime only."
+            rm -rf public/voice-packs
+            node scripts/prepare-offline-piper-runtime.mjs
+            echo "full=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Compile offline app
+        working-directory: apps/reader
+        env:
+          WORTHKIND_WEB_BUILD: '1'
+        run: |
+          npm run build
+          if grep -q 'supabase.co' dist/index.html; then exit 1; fi
+          npx cap sync android
+      - name: Native checks and APK
+        working-directory: apps/reader/android
+        run: |
+          test -s app/libs/sherpa-onnx-1.13.8.aar
+          test -f app/src/main/assets/native-piper/pack-version.txt
+          bash ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - name: Verify package, signature, permissions and model
+        env:
+          FULL_MODELS: ${{ steps.models.outputs.full }}
+        run: |
+          set -euo pipefail
+          mkdir -p reader-apk
+          apk=reader-apk/Worthkind-Reader-1.9-offline.apk
+          cp apps/reader/android/app/build/outputs/apk/debug/app-debug.apk "$apk"
+          tools="$ANDROID_SDK_ROOT/build-tools/36.0.0"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > reader-apk/SIGNATURE.txt
+          "$tools/aapt" dump badging "$apk" > reader-apk/PACKAGE.txt
+          "$tools/aapt" dump permissions "$apk" > reader-apk/PERMISSIONS.txt
+          grep -q "name='com.novaxis.localreader'" reader-apk/PACKAGE.txt
+          if grep -q 'android.permission.INTERNET' reader-apk/PERMISSIONS.txt; then echo 'Unexpected INTERNET permission'; exit 1; fi
+          unzip -l "$apk" > reader-apk/APK-CONTENTS.txt
+          grep -q 'assets/native-piper/en_US-lessac-medium.onnx' reader-apk/APK-CONTENTS.txt
+          printf 'Personal Android test build, debug signed. No online services or Internet permission. Native Piper Lessac bundled. All additional original speech packs prepared: %s. Physical device testing and commercial model licence review remain pending. If Android rejects an update because of signing, DO NOT uninstall an existing app with books or notes. Back up first.\n' "$FULL_MODELS" > reader-apk/INSTALL-NOTICE.txt
+          cd reader-apk
+          sha256sum Worthkind-Reader-1.9-offline.apk > SHA256SUMS.txt
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Worthkind-Reader-1.9-offline
+          path: reader-apk/
+          retention-days: 30
+          if-no-files-found: error

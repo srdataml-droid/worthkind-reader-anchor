@@ -1,5 +1,5 @@
 import { icon } from './icons';
-import { onlineMarkup } from '../online/online-view';
+
 import { privacyMarkup } from '../privacy/privacy-controls';
 import { wallpaperMarkup } from '../reader/wallpaper';
 
@@ -37,11 +37,10 @@ export function renderShell(): string {
     <aside class="desktop-sidebar" aria-label="Reader navigation">
       <a class="brand" href="#" data-view="library"><span>Worthkind</span><small>READER · LOCAL-FIRST</small></a>
       <nav class="main-navigation" aria-label="Main">${navigation()}</nav>
-      <div class="privacy-note">${icon('shield-check')}<p>Your books stay in this browser. Neural voices require available model files.</p><small>Offline needs no account.<br>First web load needs an internet connection.</small><button class="button button-quiet" type="button" data-action="privacy">Privacy &amp; agreement</button></div>
+      <div class="privacy-note">${icon('shield-check')}<p>Your books stay on this device. No account or internet is required in the Android edition.</p><small>Offline needs no account.<br>First web load needs an internet connection.</small><button class="button button-quiet" type="button" data-action="privacy">Privacy &amp; agreement</button></div>
     </aside>
     <main class="workspace" id="main-content">
-      <nav class="reader-mode-switch" aria-label="Reader mode"><button class="button button-secondary" type="button" data-view="library" data-reader-mode="offline" aria-pressed="true">Offline</button><button class="button button-secondary" type="button" data-view="online" data-reader-mode="online" aria-pressed="false">Online</button></nav>
-      ${onlineMarkup()}
+      <div class="reader-mode-switch" aria-label="Reader mode"><span class="local-badge">Offline · On this device</span></div>
       <section id="view-library" class="view library-view" aria-labelledby="library-heading">
         <header class="workspace-header"><div><h1 id="library-heading">Your library</h1><p>A quiet place for your books.</p></div>${addBook()}</header>
         <div class="view-content library-content">
