@@ -1,0 +1,12 @@
+# UI/UX implementation specification
+
+Master Figma: https://www.figma.com/design/RHYnRkEyN5vUp0OE21zpcA/Untitled . Audit previously found 110 editable screens and 22 additional revamp screens; these are design frames, not shipped screens. Earlier Brilliant canvas is context only. Use existing Inter and Newsreader styles, restrained neutral surfaces and hierarchy, consistent spacing, accessible contrast and touch targets; inspect actual Figma tokens rather than inventing values.
+
+- Library: explicit offline state, compact responsive navigation, resume reading, recent/import, search and filters, list/grid toggle, honest local file/voice status. All Books is separate from folder browsing.
+- Folders: tapping folder name enters; chevron expands branch independently. Clear breadcrumb and back action. Creation/rename dialog with validation, move destination excluding descendants, existing book multi-select, direct import to selected folder, safe delete confirmation. Empty folder offers import/select without hiding the complete library.
+- Reader: book title, unobtrusive chapter/navigation controls, suitable typography, zoom/scroll for original PDF and manhwa, text reflow and font scale where available. Progress, chapter/position, notes/highlight context and audio controls. Avoid excessive stacked controls; preserve reading focus. Portrait/landscape/tablet layouts adapt, do not merely scale a fixed screenshot.
+- Audio: actual installed/available state per engine and voice; clearly label male/female choice and native/foreground limits. Preview, play/pause, seek, speed, error and retry; no fake waveform or misleading playback status.
+- Storage/privacy: actual storage/backup status, encrypted export password confirmation, legacy warning, restore review, failure and success states, user-owned file selection. Do not promise cloud or unlimited encrypted archives.
+- Knowledge: passage-linked notes, exact text selection when supported, edit/delete/export and revisit. Explicit fallback for extracted PDF passage and image-only pages. No misleading selection overlay.
+
+Test 320, 360, 390, 412dp portrait, 600/840dp tablet and landscape, font scaling, keyboard, TalkBack and device safe areas. Use horizontal layouts when width supports it; mobile controls collapse cleanly. Figma is reference, not executable UI. Capture before/after screenshots from actual running app and map them to frames. Do not alter design or enable online routes just to fill a screen.
