@@ -6,6 +6,12 @@ on:
       - 'apps/reader/**'
       - 'apps/anchor/**'
       - '.github/workflows/build-web-apps.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/reader/**'
+      - 'apps/anchor/**'
+      - '.github/workflows/build-web-apps.yml'
   workflow_dispatch:
 permissions:
   contents: read

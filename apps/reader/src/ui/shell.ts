@@ -2,11 +2,12 @@ import { icon } from './icons';
 import { privacyMarkup } from '../privacy/privacy-controls';
 import { wallpaperMarkup } from '../reader/wallpaper';
 
-function navigation(): string {
+function navigation(online: boolean): string {
   return `<button class="nav-button" type="button" data-view="library" aria-current="page">${icon('library')}<span>Library</span></button>
     <button class="nav-button reader-nav" type="button" data-view="reader">${icon('book-open')}<span>Reading</span></button>
     <button class="nav-button" type="button" data-view="models">${icon('audio-lines')}<span class="desktop-label">Voices</span><span class="mobile-label">Voices</span></button>
-    <button class="nav-button" type="button" data-view="storage">${icon('hard-drive')}<span class="desktop-label">Local storage</span><span class="mobile-label">Storage</span></button>`;
+    <button class="nav-button" type="button" data-view="storage">${icon('hard-drive')}<span class="desktop-label">Local storage</span><span class="mobile-label">Storage</span></button>
+    ${online ? `<button class="nav-button" type="button" data-view="online">${icon('library')}<span>Online</span></button>` : ''}`;
 }
 
 function companionGuide(): string {
@@ -31,12 +32,12 @@ function closeDialog(): string {
   return '<button class="icon-button dialog-close" type="button" data-action="close-dialog" aria-label="Close dialog">×</button>';
 }
 
-export function renderShell(): string {
+export function renderShell(online = false): string {
   return `<div class="app-shell">
     <aside class="desktop-sidebar" aria-label="Reader navigation">
       <a class="brand" href="#" data-view="library"><span>Novaxis</span><small>READER · LOCAL-FIRST</small></a>
-      <nav class="main-navigation" aria-label="Main">${navigation()}</nav>
-      <div class="privacy-note">${icon('shield-check')}<p>Your books stay in this browser. Neural voices require available model files.</p><small>No account. No subscription.<br>First web load needs an internet connection.</small><button class="button button-quiet" type="button" data-action="privacy">Privacy &amp; agreement</button></div>
+      <nav class="main-navigation" aria-label="Main">${navigation(online)}</nav>
+      <div class="privacy-note">${icon('shield-check')}<p>Your books stay on this device. Neural voices require available model files.</p><small>${online ? 'The offline library works without an account.' : 'No account. No subscription.'}<br>First web load needs an internet connection.</small><button class="button button-quiet" type="button" data-action="privacy">Privacy &amp; agreement</button></div>
     </aside>
     <main class="workspace" id="main-content">
       <section id="view-library" class="view library-view" aria-labelledby="library-heading">
@@ -74,8 +75,12 @@ export function renderShell(): string {
         <header class="workspace-header"><div><h1 id="storage-heading">Local storage</h1><p>Your library, your voices, your device.</p></div><button id="add-piper-voice" class="button button-secondary" type="button">${icon('plus')}Import a Piper voice</button></header>
         <div class="view-content storage-content"><section class="device-storage-card" aria-labelledby="device-storage-heading"><div class="section-heading"><h2 id="device-storage-heading">Space on this device</h2></div><p id="device-storage-info" role="status" aria-live="polite">Checking available storage…</p><p id="save-space-note">Books are stored in this app on your device; backups let you keep a separate copy.</p><div class="device-storage-actions"><button id="refresh-device-storage" class="button button-secondary" type="button">Refresh storage</button><button id="manage-app-storage" class="button button-secondary" type="button" hidden>Manage app storage</button></div></section><section class="privacy-settings-card" aria-labelledby="privacy-settings-heading"><h2 id="privacy-settings-heading">Privacy, agreement &amp; permissions</h2><p>Read the offline policies, review your choice, or reset file-access explanations.</p><p id="privacy-summary" class="policy-status"></p><button class="button button-secondary" type="button" data-action="privacy">Read policies &amp; manage agreement</button></section><div id="storage-summary" class="storage-summary"></div><section class="storage-section"><div class="section-heading"><h2>Books on this device</h2><button class="button button-quiet" type="button" data-view="library">Open library →</button></div><div id="stored-books" class="storage-list"></div></section><section class="storage-section"><div class="section-heading"><h2>Voice packs</h2></div><p class="section-description">Installed voice packs may work offline. Hosted builds do not include the large neural voice models. You can import a matching Piper model and configuration.</p><div id="stored-voices" class="storage-list"></div></section><section class="backup-card">${icon('shield-check', 32)}<div><h2>Keep a copy of your library.</h2><p>Back up books and saved reading positions. Restore your copy on another device. Voice packs stay separate.</p></div><div class="backup-actions"><button id="export-library" class="button button-primary" type="button">Back up library</button><button id="import-backup-label" class="button button-secondary" type="button">Restore backup</button></div></section></div>
       </section>
+      <section id="view-online" class="view" aria-labelledby="online-heading" hidden>
+        <header class="workspace-header"><div><h1 id="online-heading">Reading sessions</h1></div></header>
+        <div id="reading-sessions" class="view-content reading-sessions"></div>
+      </section>
     </main>
-    <nav class="mobile-navigation" aria-label="Mobile navigation">${navigation()}</nav>
+    <nav class="mobile-navigation" aria-label="Mobile navigation">${navigation(online)}</nav>
     <footer id="player" class="player" aria-label="Reading player" hidden>
       <button id="player-expand" class="player-book" type="button" aria-label="Expand reading player" aria-expanded="false">${icon('book-open')}<span><strong id="player-title">Your book</strong><small id="location" aria-live="polite">Ready</small></span><span class="player-expand-mark" aria-hidden="true">⌃</span></button>
       <div class="player-transport"><button id="previous" class="icon-button transport" type="button" aria-label="Previous passage">‹‹</button><button id="play" class="play-button" type="button" aria-label="Play">▶</button><button id="next" class="icon-button transport" type="button" aria-label="Next passage">››</button></div>
@@ -91,6 +96,6 @@ export function renderShell(): string {
     <dialog id="recovery" class="reader-dialog" aria-labelledby="recovery-title"><div class="dialog-heading"><h2 id="recovery-title">Let’s get you reading.</h2>${closeDialog()}</div><p id="recovery-message" class="dialog-description"></p><div id="recovery-actions" class="dialog-actions"></div></dialog>
     <dialog id="book-ready" class="reader-dialog" aria-labelledby="ready-title"><div class="dialog-heading"><h2 id="ready-title">Your book is ready.</h2>${closeDialog()}</div><p id="ready-detail" class="dialog-description"></p><button id="ready-open" class="button button-primary dialog-done" type="button">${icon('book-open')}Open book</button></dialog>
     <dialog id="import-summary" class="reader-dialog import-summary-dialog" aria-labelledby="import-heading" aria-describedby="import-progress"><div class="dialog-heading"><h2 id="import-heading">Adding your books.</h2>${closeDialog()}</div><p id="import-progress" class="dialog-description" role="status" aria-live="polite">Preparing books from your device…</p><ul id="import-results" class="import-results" aria-label="Import results"></ul><div id="import-summary-actions" class="dialog-actions"></div></dialog>
-    ${privacyMarkup()}
+      ${privacyMarkup(online)}
   </div>`;
 }

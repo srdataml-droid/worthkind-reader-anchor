@@ -1,0 +1,31 @@
+.reading-sessions { max-width: 780px; }
+.reading-sessions > div, .online-form, [data-room-description], [data-invite-link]:not(:empty) {
+  display: grid;
+  gap: 16px;
+}
+.reading-sessions h2 { margin-block: 6px 0; font-size: 20px; }
+.online-status:not(:empty) { color: var(--muted); margin-bottom: 16px; }
+.online-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.reading-sessions label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+.reading-sessions input, .reading-sessions textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.reading-sessions textarea { resize: vertical; }
+.reading-sessions textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.online-form { max-width: 540px; }
+.online-form > button { justify-self: start; }
+.online-rooms, .online-messages { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.online-rooms li, .online-messages li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.online-rooms li > button { min-width: 0; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.online-messages li { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.online-messages li p { flex-basis: 100%; overflow-wrap: anywhere; white-space: pre-wrap; }
+.online-messages time { color: var(--muted); font-size: 13px; }
+[data-room-description] p { overflow-wrap: anywhere; }
+.reading-sessions input[type="checkbox"] { width: 20px; min-height: 20px; accent-color: var(--accent); }
