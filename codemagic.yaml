@@ -9,9 +9,17 @@ workflows:
       vars:
         WORTHKIND_WEB_BUILD: '1'
     scripts:
-      - name: Install Android SDK dependencies
+      - name: Configure Android SDK
+        working_directory: apps/reader/android
         script: |
-          sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+          set -e
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/share/android-sdk}}"
+          if [ ! -f "$sdk_root/platforms/android-36/android.jar" ] ||
+             [ ! -x "$sdk_root/build-tools/36.0.0/aapt2" ]; then
+            "$sdk_root/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk_root" \
+              --install "platforms;android-36" "build-tools;36.0.0"
+          fi
+          printf 'sdk.dir=%s\n' "$sdk_root" > local.properties
       - name: Build and sync Reader web assets
         working_directory: apps/reader
         script: |
