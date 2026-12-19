@@ -1,0 +1,29 @@
+workflows:
+  worthkind-reader-android:
+    name: Worthkind Reader Android preview
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      node: 22
+      java: 21
+      vars:
+        WORTHKIND_WEB_BUILD: '1'
+    scripts:
+      - name: Install Android SDK dependencies
+        script: |
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+      - name: Build and sync Reader web assets
+        working_directory: apps/reader
+        script: |
+          set -e
+          npm ci --no-audit --no-fund
+          npm run android:sync
+      - name: Run Android unit tests and assemble the debug APK
+        working_directory: apps/reader/android
+        script: |
+          set -e
+          test -s app/libs/sherpa-onnx-1.13.8.aar
+          test -f app/src/main/assets/native-piper/pack-version.txt
+          bash ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+    artifacts:
+      - apps/reader/android/app/build/outputs/apk/debug/app-debug.apk
