@@ -1,0 +1,51 @@
+name: Reader focused verification
+on:
+  pull_request:
+    paths:
+      - 'apps/reader/**'
+      - '.github/workflows/reader-focused-verification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reader-verification-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  reader:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: reader-test-only
+          POSTGRES_DB: reader_test
+        options: --health-cmd="pg_isready -U postgres" --health-interval=5s --health-timeout=5s --health-retries=10
+    defaults:
+      run:
+        working-directory: apps/reader
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/reader/package-lock.json
+      - name: Test folder, plugin and backup crypto logic
+        run: node --experimental-strip-types --test checks/folder-tree.test.mjs checks/capability-registry.test.mjs checks/encrypted-backup.test.mjs checks/note-anchor.test.mjs checks/reader-cloud.test.mjs
+      - name: Verify SQL permissions on an isolated Postgres service
+        env:
+          DB_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          for file in checks/sql/auth-fixture.sql backend/reader-private-library.sql backend/reader-communities.sql checks/sql/reader-policies.sql; do
+            docker exec -i "$DB_CONTAINER" psql -X -U postgres -d reader_test -v ON_ERROR_STOP=1 < "$file"
+          done
+      - name: Install locked Reader dependencies
+        run: npm ci --no-audit --no-fund --onnxruntime-node-install-cuda=skip
+      - name: Compile hosted Reader without neural model downloads
+        run: WORTHKIND_WEB_BUILD=1 npm run build
+      - name: Check reading and playback regressions
+        run: |
+          node checks/native-bridge.mjs
+          node checks/epub-retention.mjs
+          npm run check:playback

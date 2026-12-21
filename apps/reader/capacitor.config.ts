@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.novaxis.localreader',
-  appName: 'Novaxis Reader',
+  appName: 'Worthkind Reader',
   webDir: 'dist',
   // Native narration plans contain book text; never log bridge arguments.
   loggingBehavior: 'none',

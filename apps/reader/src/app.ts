@@ -1,8 +1,7 @@
 import { Organizer } from './library/organizer';
+import { OnlineView } from './online/online-view';
 import type { BookRecord, ParsedBook, ReadingProgress } from './domain/book';
-import { parseEpub } from './formats/epub-content';
-import { parsePdf } from './formats/pdf-content';
-import { parseTxt } from './formats/txt-content';
+import { parseLocalBook } from './formats/parser-registry';
 import { deleteBooks, getBook, getProgress, listBooks, listReadingProgress, saveProgress, updateBookMetadata } from './storage/book-store';
 import { importBookFiles, type BookImportResult } from './library/book-import';
 import { getDeviceStorageInfo, openAppStorageSettings, keepReadingScreenAwake } from './storage/device-storage';
@@ -16,12 +15,13 @@ import { ZoomGesture } from './reader/zoom-gesture';
 import { ReaderWallpaper } from './reader/wallpaper';
 import { bindPlaybackControls, normalizedSpeed, paintSpeed } from './reader/playback-controls';
 import { listPiperPacks, importPiperPack, deletePiperPack } from './storage/voice-packs';
-import { downloadBackup, restoreBackup } from './settings/backup-view';
+import { askBackupPassword, downloadBackup, prepareBackupForRestore, restoreBackup } from './settings/backup-view';
 import { renderShell } from './ui/shell';
 import { icon } from './ui/icons';
 import { agreementRequired, bindPrivacyControls, requestFileAccess, showPrivacyWelcome } from './privacy/privacy-controls';
 
-type View = 'library' | 'reader' | 'models' | 'storage';
+type View = 'library' | 'reader' | 'models' | 'storage' | 'online';
+let onlineView: OnlineView | undefined;
 type Settings = { model: ModelId; voices: Record<string, string>; speed: number; theme: 'paper' | 'sepia' | 'sage' | 'dark'; fontSize: number; spacing: number; width: 'narrow' | 'wide'; follow: boolean; autoScrollSpeed: number; narrationDefaults: number };
 type PackManifest = { models: { id: ModelId; bytes: number; files: number }[]; runtimeBytes: number; totalBytes: number };
 const SETTINGS_KEY = 'novaxis-reader-settings-v1';
@@ -65,8 +65,9 @@ let storageVersion = 0;
 
 export async function startApp(): Promise<void> {
   app!.innerHTML = renderShell();
-  organizer = new Organizer(() => paintLibrary(), () => book ? {id:book.id,position:index} : undefined, position => { void jumpTo(position); });
+  organizer = new Organizer(() => paintLibrary(), () => book ? {id:book.id,position:index} : undefined, position => { void seekWithoutPlaying(position).catch(showError); }, () => books, () => libraryBusy(), position => content?.segments[position]?.text);
   organizer.mount();
+  onlineView = new OnlineView(el('#view-online'), () => books, () => progress, agreementRequired);
   const wallpaper = new ReaderWallpaper(el('#preferences'), showError, remove => {
     showRecovery('Remove your saved background?', 'This removes only the resized copy in this app. Your original image stays on your device.',
       [{ label: 'Keep image', run: () => {} }, { label: 'Remove local copy', run: remove }]);
@@ -121,7 +122,7 @@ export async function startApp(): Promise<void> {
   }, undefined, showError);
   player.setSettings(currentSettings());
   persistSettings();
-  bindPrivacyControls(async () => { autoScroll.stop(); cancelPreview(); await player.pause(); });
+  bindPrivacyControls(async () => { onlineView?.leave(); if(view==='online')setView('library'); autoScroll.stop(); cancelPreview(); await player.pause(); });
   bindPlaybackControls({
     toggle: () => void togglePlayback(),
     previous: () => void jumpTo(index - 1),
@@ -193,6 +194,7 @@ export async function startApp(): Promise<void> {
   on('#model', 'change', event => selectModel((event.currentTarget as HTMLSelectElement).value as ModelId));
   on('#voice', 'change', event => selectVoice((event.currentTarget as HTMLSelectElement).value));
   on('#export-library', 'click', () => requestFileAccess('backup', () => void backupLibrary()));
+  on('#export-library-legacy', 'click', () => requestFileAccess('backup', () => void backupLibrary(false)));
   on('#import-backup-label', 'click', () => requestFileAccess('restore', () => el<HTMLInputElement>('#import-backup').click()));
   on('#file-picker', 'change', event => { const input = event.currentTarget as HTMLInputElement; const files = Array.from(input.files ?? []); if (files.length) void importFiles(files); input.value = ''; });
   on('#select-books', 'click', () => setBookSelection(!selectingBooks));
@@ -223,12 +225,16 @@ export async function startApp(): Promise<void> {
 }
 
 function setView(next: View): void {
-  if (!['library', 'reader', 'models', 'storage'].includes(next)) return;
+  if (!['library', 'reader', 'models', 'storage', 'online'].includes(next)) return;
   if (next === 'reader' && !book) return notify('Choose a book from your library first.');
   if (next !== 'reader') autoScroll.stop();
   if (next !== 'models') cancelPreview();
+  if(view==='online'&&next!=='online')onlineView?.leave();
+  const enteringOnline=next==='online'&&view!=='online';
   view = next; document.body.dataset.view = view;
-  for (const name of ['library', 'reader', 'models', 'storage']) el('#view-' + name).hidden = name !== view;
+  if(enteringOnline)onlineView?.enter();
+  document.querySelectorAll<HTMLElement>('[data-reader-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.readerMode===(view==='online'?'online':'offline'))));
+  for (const name of ['library', 'reader', 'models', 'storage','online']) el('#view-' + name).hidden = name !== view;
   document.querySelectorAll<HTMLElement>('.nav-button[data-view]').forEach(button => {
     if (button.dataset.view === view) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
   });
@@ -277,6 +283,7 @@ function paintLibrary(): void {
   text('#book-count', visible.length + ' of ' + books.length + ' books');
   const storedBytes = books.reduce((total, item) => total + item.size + (item.cover?.size ?? 0), 0);
   text('#library-storage-summary', books.length + ' book' + (books.length === 1 ? '' : 's') + ' · ' + formatBytes(storedBytes) + ' stored in this app on your device.');
+  organizer?.refresh();
   const list = el('#library-list'); list.replaceChildren();
   for (const item of visible) {
     const card = node('article', 'book-card'); card.dataset.bookId = item.id;
@@ -297,8 +304,8 @@ function paintLibrary(): void {
   }
   const empty = el('#library-empty'); empty.hidden = visible.length > 0;
   if (!visible.length) {
-    empty.querySelector('h2')!.textContent = books.length ? 'No books match that search.' : 'Your next chapter starts here.';
-    empty.querySelector('p')!.textContent = books.length ? 'Try another title, author, or format.' : 'Choose a PDF, EPUB, or text book from your device.';
+    empty.querySelector('h2')!.textContent = organizer?.inFolder ? 'No matching books in this folder.' : books.length ? 'No books match that search.' : 'Your next chapter starts here.';
+    empty.querySelector('p')!.textContent = organizer?.inFolder ? 'Add existing books above, or change your filters.' : books.length ? 'Try another title, author, or format.' : 'Choose a PDF, EPUB, or text book from your device.';
   }
   const resume = [...books].filter(item => item.lastOpenedAt || progress.has(item.id)).sort((a, b) => lastRead(b) - lastRead(a))[0];
   const container = el('#continue-reading'); container.hidden = !resume; container.replaceChildren();
@@ -360,6 +367,7 @@ function libraryBusy(): boolean { return importing || deletingBooks; }
 function paintLibraryBusy(): void {
   document.querySelectorAll<HTMLButtonElement>('[data-action="add-book"]').forEach(button => { button.disabled = libraryBusy(); });
   el<HTMLButtonElement>('#export-library').disabled = libraryBusy();
+  el<HTMLButtonElement>('#export-library-legacy').disabled = libraryBusy();
   el<HTMLInputElement>('#import-backup').disabled = libraryBusy();
   el('#import-backup-label').setAttribute('aria-disabled', String(libraryBusy()));
   el<HTMLButtonElement>('#import-backup-label').disabled = libraryBusy();
@@ -383,9 +391,9 @@ function lastRead(item: BookRecord): number { return Math.max(item.lastOpenedAt 
 function completion(item: BookRecord): number | undefined { const saved = progress.get(item.id); if (!saved || !item.segmentCount) return undefined; return Math.min(100, Math.round(saved.segmentIndex / Math.max(1, item.segmentCount - 1) * 100)); }
 function readingStatus(item: BookRecord): string { const value = completion(item); return value === undefined ? (item.lastOpenedAt ? 'Opened' : 'Ready to read') : value + '% through'; }
 
-async function importFiles(files: readonly File[]): Promise<void> {
+async function importFiles(files: readonly File[], destination = organizer?.selectedFolderId ?? null): Promise<void> {
   if (!files.length) return;
-  if (agreementRequired(() => void importFiles(files))) return;
+  if (agreementRequired(() => void importFiles(files, destination))) return;
   if (libraryBusy()) return notify('Please wait while your library is updated.');
   importing = true; cancelBookImport = false; paintLibraryBusy();
   const dialog = el<HTMLDialogElement>('#import-summary');
@@ -406,17 +414,22 @@ async function importFiles(files: readonly File[]): Promise<void> {
       result: result => renderImportResult(result),
     });
     void navigator.storage?.persist?.().catch(() => false);
+    const added = batch.results.filter(result => result.status === 'added');
+    let folderWarning = '';
+    if(destination && added.length) {
+      try { organizer?.attachImportedBooks(destination,added.flatMap(result=>result.book?[result.book.id]:[])); }
+      catch { folderWarning = ' Books were saved in All Books, but could not be added to the selected folder. Add them from All Books.'; }
+    }
     // A refresh failure must not change a successfully copied book into a retry candidate.
     await refreshLibrary().catch(error => notify(error instanceof Error ? error.message : 'Refresh the library to see your imported books.'));
-    const added = batch.results.filter(result => result.status === 'added');
     const retry = batch.results.filter(result => result.status === 'failed' || result.status === 'skipped').map(result => result.file);
     const notAdded = batch.results.length - added.length;
     text('#import-heading', added.length ? (added.length === 1 ? 'Your book is stored.' : 'Your books are stored.') : 'No books were added.');
-    text('#import-progress', added.length + ' added' + (notAdded ? ' · ' + notAdded + ' not added' : '') + (batch.quotaReached ? '. Make room in Local storage before trying the remaining files.' : '. Your copies stay in this app on this device.'));
+    text('#import-progress', added.length + ' added' + (notAdded ? ' · ' + notAdded + ' not added' : '') + (batch.quotaReached ? '. Make room in Local storage before trying the remaining files.' : '. Your copies stay in this app on this device.') + folderWarning);
     actions.replaceChildren();
     if (added.length === 1) actions.append(action('Open book', 'button button-primary', () => { dialog.close(); void openBook(added[0].book!.id); }));
     else actions.append(action('Open library', 'button button-primary', () => { dialog.close(); setView('library'); }));
-    if (retry.length) actions.append(action('Retry remaining', 'button button-secondary', () => void importFiles(retry)));
+    if (retry.length) actions.append(action('Retry remaining', 'button button-secondary', () => void importFiles(retry, destination)));
     if (batch.quotaReached) actions.append(action('Manage storage', 'button button-secondary', () => { dialog.close(); setView('storage'); }));
     actions.append(action('Done', 'button button-quiet', () => dialog.close()));
   } catch (error) {
@@ -456,7 +469,7 @@ async function performOpen(id: string, version: number): Promise<void> {
     document.body.dataset.book = 'true'; el('#player').hidden = true; el('#book-text').replaceChildren();
     text('#book-title', record.title); text('#player-title', record.title); text('#book-format', record.format.toUpperCase() + ' · ' + formatBytes(record.size));
     text('#reader-status', 'Opening your book on this device…'); setView('reader');
-    const parsed = record.format === 'pdf' ? await parsePdf(record) : record.format === 'epub' ? await parseEpub(record) : await parseTxt(record);
+    const parsed = await parseLocalBook(record);
     if (version !== bookVersion) return;
     const saved = await getProgress(record.id);
     if (version !== bookVersion) return;
@@ -784,6 +797,7 @@ async function removeBooks(ids: readonly string[]): Promise<void> {
     if (book && removedIds.has(book.id)) await unloadBook();
     await positionWork;
     await deleteBooks([...removedIds]);
+    try { organizer?.pruneBooks([...removedIds]); } catch { notify('Books removed. Folder references could not be cleaned up; back up the library and review folders.'); }
     for (const id of removedIds) selectedBookIds.delete(id);
     if (!selectedBookIds.size) { selectingBooks = false; document.body.dataset.selecting = 'false'; }
     await refreshLibrary(); if (view === 'storage') await refreshStorage();
@@ -798,15 +812,22 @@ async function unloadBook(): Promise<void> {
   el('#book-text').replaceChildren(); book = undefined; content = undefined; openingBook = false;
   document.body.dataset.book = 'false'; el('#player').hidden = true; setView('library');
 }
-async function backupLibrary(): Promise<void> {
-  if (libraryBusy()) return notify('Please wait while your library is updated.');
-  const button = el<HTMLButtonElement>('#export-library'); button.disabled = true;
-  try { await positionWork; await downloadBackup(); notify('Library backup saved. Keep it in your own storage.'); } catch (error) { showError(error, () => void backupLibrary()); } finally { button.disabled = false; }
+async function backupLibrary(encrypted = true): Promise<void> {
+  if (libraryBusy()) return;
+  let password: string | undefined;
+  if(encrypted) {
+    const chosen=await askBackupPassword('create');if(chosen===null)return;password=chosen;
+  } else if(!confirm('Export an unencrypted ZIP? Anyone with this file can read your books, notes and reading positions.'))return;
+  if(libraryBusy())return;
+  importing=true;paintLibraryBusy();
+  try { await positionWork; await downloadBackup(password); notify(encrypted?'Encrypted library backup saved. Keep your password safe.':'Unencrypted library backup saved. Store it privately.'); }
+  catch (error) { showError(error, () => void backupLibrary(encrypted)); }
+  finally { password=undefined;importing=false;paintLibraryBusy(); }
 }
 async function restoreFromFile(file: File): Promise<void> {
   if (agreementRequired(() => void restoreFromFile(file))) return;
   if (libraryBusy()) return notify('Please wait while your library is updated.'); importing = true; restoringBooks = true; paintLibraryBusy();
-  try { cancelPreview(); await previewTask; await unloadBook(); notify('Restoring books on this device…'); const count = await restoreBackup(file); await refreshLibrary(); notify(count + ' book' + (count === 1 ? '' : 's') + ' restored.'); }
+  try { const prepared=await prepareBackupForRestore(file);if(prepared===null)return;cancelPreview(); await previewTask; await unloadBook(); notify('Restoring books on this device…'); const count = await restoreBackup(prepared); organizer?.reload(); await refreshLibrary(); notify(count + ' book' + (count === 1 ? '' : 's') + ' restored.'); }
   catch (error) { await refreshLibrary().catch(() => {}); showError(error, () => void restoreFromFile(file)); } finally { importing = false; restoringBooks = false; paintLibraryBusy(); }
 }
 

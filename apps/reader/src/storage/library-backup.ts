@@ -7,9 +7,10 @@ type BackupBook = Omit<BookRecord, 'file' | 'cover'> & { entry: string; coverEnt
 type BackupManifest = { version: 1; createdAt: number; books: BackupBook[] };
 const coverTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
 
-export async function createLibraryBackup(): Promise<Blob> {
+export async function createLibraryBackup(maxSourceBytes?: number): Promise<Blob> {
   const zip = new JSZip();
   const books = await listBooks();
+  if(maxSourceBytes!==undefined&&books.reduce((total,book)=>total+book.file.size+(book.cover?.size??0),0)>maxSourceBytes)throw new Error('This library exceeds the current 64 MiB encrypted backup limit. Your library has not changed.');
   const manifestBooks: BackupBook[] = [];
   for (const [index, book] of books.entries()) {
     const entry = 'books/' + index + '.' + book.format;
@@ -23,7 +24,7 @@ export async function createLibraryBackup(): Promise<Blob> {
   }
   zip.file('library.json', JSON.stringify({ version: 1, createdAt: Date.now(), books: manifestBooks }));
   const organizer = localStorage.getItem(ORGANIZER_KEY);
-  if(organizer){const parsed:unknown=JSON.parse(organizer);if(validateOrganizerBackup(parsed))zip.file('organizer.json',JSON.stringify(parsed));}
+  if(organizer){const parsed:unknown=JSON.parse(organizer);if(!validateOrganizerBackup(parsed))throw Error('Folder or note data is damaged. Backup was not created.');zip.file('organizer.json',JSON.stringify(parsed));}
   return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.novaxis.reader-backup+zip', compression: 'DEFLATE', compressionOptions: { level: 1 } });
 }
 
@@ -37,6 +38,13 @@ export async function restoreLibraryBackup(file: Blob): Promise<number> {
   if (!manifest || manifest.version !== 1 || !Array.isArray(manifest.books)) throw new Error('This backup version is not supported.');
   // Validate the complete manifest before changing any stored book. Older version-one backups remain supported.
   if (manifest.books.some(item => !isValidBook(item) || !zip.file(item.entry))) throw new Error('This backup contains a missing or invalid book.');
+  const organizerEntry=zip.file('organizer.json');
+  let restoredOrganizer: unknown;
+  if (organizerEntry) {
+    try { restoredOrganizer=JSON.parse(await organizerEntry.async('text')); }
+    catch { throw new Error('Invalid organizer backup.'); }
+    if(!validateOrganizerBackup(restoredOrganizer))throw new Error('Invalid organizer backup.');
+  }
   let restored = 0;
   for (const item of manifest.books) {
     const blob = await zip.file(item.entry)!.async('blob');
@@ -61,8 +69,7 @@ export async function restoreLibraryBackup(file: Blob): Promise<number> {
     if (Number.isInteger(position) && position! >= 0) await saveProgress(book.id, Math.min(position!, book.segmentCount ? book.segmentCount - 1 : position!));
     restored++;
   }
-  const organizerEntry=zip.file('organizer.json');
-  if(organizerEntry){const restoredOrganizer:unknown=JSON.parse(await organizerEntry.async('text'));if(!validateOrganizerBackup(restoredOrganizer))throw new Error('Invalid organizer backup.');localStorage.setItem(ORGANIZER_KEY,JSON.stringify(restoredOrganizer));}
+  if(organizerEntry)localStorage.setItem(ORGANIZER_KEY,JSON.stringify(restoredOrganizer));
   return restored;
 }
 
