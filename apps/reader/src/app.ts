@@ -20,8 +20,9 @@ import { downloadBackup, restoreBackup } from './settings/backup-view';
 import { renderShell } from './ui/shell';
 import { icon } from './ui/icons';
 import { agreementRequired, bindPrivacyControls, requestFileAccess, showPrivacyWelcome } from './privacy/privacy-controls';
+import { invitationToken, readOnlineSettings } from './online/settings';
 
-type View = 'library' | 'reader' | 'models' | 'storage';
+type View = 'library' | 'reader' | 'models' | 'storage' | 'online';
 type Settings = { model: ModelId; voices: Record<string, string>; speed: number; theme: 'paper' | 'sepia' | 'sage' | 'dark'; fontSize: number; spacing: number; width: 'narrow' | 'wide'; follow: boolean; autoScrollSpeed: number; narrationDefaults: number };
 type PackManifest = { models: { id: ModelId; bytes: number; files: number }[]; runtimeBytes: number; totalBytes: number };
 const SETTINGS_KEY = 'novaxis-reader-settings-v1';
@@ -62,9 +63,12 @@ let cancelBookImport = false;
 const selectedBookIds = new Set<string>();
 let visibleBookIds: string[] = [];
 let storageVersion = 0;
+let onlineSpace: Awaited<ReturnType<typeof import('./online/sessions-view').mountReadingSessions>> | undefined;
+let onlineMount: Promise<void> | undefined;
 
 export async function startApp(): Promise<void> {
-  app!.innerHTML = renderShell();
+  const online = readOnlineSettings(import.meta.env);
+  app!.innerHTML = renderShell(Boolean(online));
   organizer = new Organizer(() => paintLibrary(), () => book ? {id:book.id,position:index} : undefined, position => { void jumpTo(position); });
   organizer.mount();
   const wallpaper = new ReaderWallpaper(el('#preferences'), showError, remove => {
@@ -218,28 +222,45 @@ export async function startApp(): Promise<void> {
     if (response.ok) packManifest = await response.json() as PackManifest;
     renderModels();
   } catch (error) { showError(error); }
-  setView('library');
+  setView(online && invitationToken(location.href) ? 'online' : 'library');
   showPrivacyWelcome();
 }
 
 function setView(next: View): void {
-  if (!['library', 'reader', 'models', 'storage'].includes(next)) return;
+  if (!['library', 'reader', 'models', 'storage', 'online'].includes(next)) return;
+  if (next === 'online' && !readOnlineSettings(import.meta.env)) return;
   if (next === 'reader' && !book) return notify('Choose a book from your library first.');
   if (next !== 'reader') autoScroll.stop();
   if (next !== 'models') cancelPreview();
   view = next; document.body.dataset.view = view;
-  for (const name of ['library', 'reader', 'models', 'storage']) el('#view-' + name).hidden = name !== view;
+  for (const name of ['library', 'reader', 'models', 'storage', 'online']) el('#view-' + name).hidden = name !== view;
   document.querySelectorAll<HTMLElement>('.nav-button[data-view]').forEach(button => {
     if (button.dataset.view === view) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
   });
   if (view === 'library') void refreshLibrary().catch(showError);
   if (view === 'storage') void refreshStorage().catch(showError);
+  if (view === 'online') showOnlineSessions();
+  else onlineSpace?.deactivate();
   if (view === 'reader') {
     if (pdfView) { pdfView.refresh(); if (settings.follow && ['playing', 'loading'].includes(playbackState)) pdfView.follow(index, true, true); }
     else if (content) { renderPassageWindow(index, true); paintPosition(); }
   }
   // View navigation preserves the permanent audio element and playback controller.
   window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function showOnlineSessions(): void {
+  if (onlineSpace) {
+    onlineSpace.activate();
+    return;
+  }
+  if (onlineMount) return;
+  const settings = readOnlineSettings(import.meta.env);
+  if (!settings) return;
+  onlineMount = import('./online/sessions-view').then(({ mountReadingSessions }) => {
+    onlineSpace = mountReadingSessions(el('#reading-sessions'), settings);
+    if (view === 'online') onlineSpace.activate();
+  }).catch(showError).finally(() => { onlineMount = undefined; });
 }
 
 function applyAppearance(): void {
